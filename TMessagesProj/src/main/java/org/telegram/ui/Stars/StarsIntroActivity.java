@@ -1697,7 +1697,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                 } else if (transaction.gift) {
                     titleTextView.setText(username);
                     subtitleTextView.setVisibility(deleted ? GONE : VISIBLE);
-                    subtitleTextView.setText(LocaleController.getString(R.string.StarsGiftReceived));
+                    subtitleTextView.setText(LocaleController.getString(isOutgoingGift(transaction, currentAccount) ? R.string.StarsGiftSent : R.string.StarsGiftReceived));
                 } else if ((transaction.flags & 8192) != 0) {
                     titleTextView.setText(username);
                     subtitleTextView.setVisibility(deleted ? GONE : VISIBLE);
@@ -3486,11 +3486,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             return getString(R.string.StarsGiveawayPrizeReceived);
         }
         if (t.gift) {
-            if (t.sent_by != null) {
-                TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(DialogObject.getPeerDialogId(t.sent_by));
-                return getString(UserObject.isUserSelf(user) ? R.string.StarsGiftSent : R.string.StarsGiftReceived);
-            }
-            return getString(R.string.StarsGiftReceived);
+            return getString(isOutgoingGift(t, currentAccount) ? R.string.StarsGiftSent : R.string.StarsGiftReceived);
         }
         if (t.title != null) {
             return t.title;
@@ -3512,6 +3508,14 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         } else {
             return getString(R.string.StarsTransactionUnsupported);
         }
+    }
+
+    static boolean isOutgoingGift(TL_stars.StarsTransaction transaction, int account) {
+        // A debit is outgoing even when the server omits optional sender metadata.
+        if (transaction.amount != null && transaction.amount.amount < 0) return true;
+        long self = UserConfig.getInstance(account).getClientUserId();
+        if (transaction.received_by != null && DialogObject.getPeerDialogId(transaction.received_by) == self) return false;
+        return transaction.sent_by != null && DialogObject.getPeerDialogId(transaction.sent_by) == self;
     }
 
     public static BottomSheet showTransactionSheet(Context context, int currentAccount, int date, TLRPC.Peer sent_by, TLRPC.Peer received_by, TLRPC.TL_messageActionPrizeStars action, Theme.ResourcesProvider resourcesProvider) {
@@ -4028,8 +4032,8 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                 linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 36, 0, 36, 4));
             } else if (!(transaction.amount instanceof TL_stars.TL_starsTonAmount) && (giveaway || transaction.gift)) {
                 final TLRPC.User user =   transaction.sent_by == null ? null : MessagesController.getInstance(currentAccount).getUser(DialogObject.getPeerDialogId(transaction.sent_by));
-                final TLRPC.User received = transaction.sent_by == null ? null : MessagesController.getInstance(currentAccount).getUser(DialogObject.getPeerDialogId(transaction.received_by));
-                final boolean self = UserObject.isUserSelf(user);
+                final TLRPC.User received = transaction.received_by == null ? null : MessagesController.getInstance(currentAccount).getUser(DialogObject.getPeerDialogId(transaction.received_by));
+                final boolean self = transaction.gift ? isOutgoingGift(transaction, currentAccount) : UserObject.isUserSelf(user);
 
                 if (self) {
                     textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
