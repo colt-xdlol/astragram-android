@@ -263,6 +263,7 @@
     <string name="RemindTodayAt">\'Отправить сегодня в\' HH:mm</string>
     <string name="RemindDayAt">\'Отправить\' d MMM \'в\' HH:mm</string>
     <string name="RemindDayYearAt">\'Напомнить\' d MMM yyyy \'в\' HH:mm</string>
+
     <string name="AstraNews">Новости</string>
     <string name="AstraNewsForYou">Для вас</string>
     <string name="AstraNewsAdded">Добавленные</string>

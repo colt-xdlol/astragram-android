@@ -12,7 +12,10 @@ for path in (root/'TMessagesProj/src/main/res').glob('values*/strings.xml'):
     tree=ET.parse(path)
     names=[node.attrib.get('name') for node in tree.getroot()]
     assert len(names)==len(set(names)), f'Duplicate resource names: {path}'
-    assert 'Testgram' not in path.read_text(), str(path)
+    # Renaming visible text must never rename resource identifiers referenced by Java.
+    for identifier in ('TelegramVersion','TelegramPremium','UseProxyTelegramInfo2'):
+        if path.parent.name=='values': assert identifier in names, identifier
+    assert all('Testgram' not in ''.join(node.itertext()) for node in tree.getroot()), str(path)
     if path.parent.name in ('values','values-ru'):
         assert 'AstraNews' in names and 'AstraNewsForYou' in names
 assert '"Russian"' in (root/'TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java').read_text()
