@@ -4031,9 +4031,16 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                 textView.setText(text);
                 linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 36, 0, 36, 4));
             } else if (!(transaction.amount instanceof TL_stars.TL_starsTonAmount) && (giveaway || transaction.gift)) {
-                final TLRPC.User user =   transaction.sent_by == null ? null : MessagesController.getInstance(currentAccount).getUser(DialogObject.getPeerDialogId(transaction.sent_by));
-                final TLRPC.User received = transaction.received_by == null ? null : MessagesController.getInstance(currentAccount).getUser(DialogObject.getPeerDialogId(transaction.received_by));
-                final boolean self = transaction.gift ? isOutgoingGift(transaction, currentAccount) : UserObject.isUserSelf(user);
+                final boolean outgoingGift = transaction.gift && isOutgoingGift(transaction, currentAccount);
+                final long counterpartyId = transaction.peer == null ? 0 : DialogObject.getPeerDialogId(transaction.peer.peer);
+                final TLRPC.User counterparty = counterpartyId > 0 ? MessagesController.getInstance(currentAccount).getUser(counterpartyId) : null;
+                final TLRPC.User user = transaction.sent_by == null
+                    ? (transaction.gift && !outgoingGift ? counterparty : null)
+                    : MessagesController.getInstance(currentAccount).getUser(DialogObject.getPeerDialogId(transaction.sent_by));
+                final TLRPC.User received = transaction.received_by == null
+                    ? (outgoingGift ? counterparty : null)
+                    : MessagesController.getInstance(currentAccount).getUser(DialogObject.getPeerDialogId(transaction.received_by));
+                final boolean self = transaction.gift ? outgoingGift : UserObject.isUserSelf(user);
 
                 if (self) {
                     textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
