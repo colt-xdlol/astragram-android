@@ -3512,7 +3512,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
     static boolean isOutgoingGift(TL_stars.StarsTransaction transaction, int account) {
         // A debit is outgoing even when the server omits optional sender metadata.
-        if (transaction.amount != null && transaction.amount.amount < 0) return true;
+        if (transaction.amount != null && transaction.amount.negative()) return true;
         long self = UserConfig.getInstance(account).getClientUserId();
         if (transaction.received_by != null && DialogObject.getPeerDialogId(transaction.received_by) == self) return false;
         return transaction.sent_by != null && DialogObject.getPeerDialogId(transaction.sent_by) == self;

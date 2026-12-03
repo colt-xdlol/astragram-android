@@ -62,6 +62,10 @@ jobs:
           chmod +x gradlew
           test -s gradle/wrapper/gradle-wrapper.jar
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+      - name: Preserve unchanged native sources for Ninja incremental builds
+        env:
+          RESTORED_NATIVE_CACHE_KEY: ${{ steps.cache.outputs.cache-matched-key }}
+        run: python3 ci/native_source_cache.py restore
       - name: Compile Java and resources before the native build
         run: |
           set -euo pipefail
@@ -82,6 +86,9 @@ jobs:
             > build/artifacts/apk-signature.txt
           python3 ci/check_apk.py "$APK" "$ANDROID_HOME" \
             | tee build/artifacts/apk-compatibility.txt
+      - name: Record native source content for the next attempt
+        if: always()
+        run: python3 ci/native_source_cache.py snapshot
       - name: Save progress even after build failure
         if: always() && steps.cache.outputs.cache-primary-key != '' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
