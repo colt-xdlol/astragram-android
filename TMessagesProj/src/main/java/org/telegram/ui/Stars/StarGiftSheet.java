@@ -6752,6 +6752,18 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private TL_stars.InputSavedStarGift getInputStarGift() {
+        // A collectible's service message can have a different id from its original gift.
+        // Its slug remains stable across upgrades and can address the owner's saved NFT.
+        if (messageObject != null && messageObject.messageOwner != null
+                && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftUnique) {
+            final TL_stars.StarGift gift = ((TLRPC.TL_messageActionStarGiftUnique) messageObject.messageOwner.action).gift;
+            if (gift instanceof TL_stars.TL_starGiftUnique && !TextUtils.isEmpty(gift.slug)
+                    && DialogObject.getPeerDialogId(gift.owner_id) == UserConfig.getInstance(currentAccount).getClientUserId()) {
+                final TL_stars.TL_inputSavedStarGiftSlug input = new TL_stars.TL_inputSavedStarGiftSlug();
+                input.slug = gift.slug;
+                return input;
+            }
+        }
         if (dialogId < 0) {
             final TL_stars.TL_inputSavedStarGiftChat stargift = new TL_stars.TL_inputSavedStarGiftChat();
             stargift.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
