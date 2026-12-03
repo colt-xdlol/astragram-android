@@ -334,7 +334,7 @@ public class TagEditCell extends LinearLayout {
 
             final TLRPC.TL_messages_editChatParticipantRank req = new TLRPC.TL_messages_editChatParticipantRank();
             req.peer = m.getInputPeer(dialogId);
-            req.participant = MessagesController.getInputPeer(user);
+            req.participant = m.getInputPeer(user.id);
             req.rank = currentRank[0];
             ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
                 if (res != null) {
@@ -349,9 +349,9 @@ public class TagEditCell extends LinearLayout {
                             .wrapContent()
                             .show();
                     }
-                } else if (err != null) {
-                    BulletinFactory.of(sheet.topBulletinContainer, resourcesProvider).showForError(err);
+                } else {
                     button.setLoading(false);
+                    if (err != null) BulletinFactory.of(sheet.topBulletinContainer, resourcesProvider).showForError(err);
                 }
             });
         });

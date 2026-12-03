@@ -3547,7 +3547,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             Runnable whenDone,
             Runnable whenDone2
         ) {
-            if (toGift == null) roll = false;
+            if (toGift == null) return false;
             if (rollingGift != null && rollingGift.id == toGift.id) {
                 return rolling;
             }
@@ -6051,19 +6051,18 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
     private int applyNewGiftFromUpdates(TL_stars.InputSavedStarGift fromGift, TLRPC.Updates updates, Runnable done) {
         if (updates == null) {
-            StarsController.getInstance(currentAccount).invalidateProfileGifts(getDialogId());
-            dismiss();
-            return 0;
+            loadUpgradedGift(fromGift, done);
+            return 2;
         }
         TLRPC.Message message = null;
-        if (updates.update instanceof TLRPC.TL_updateNewMessage) {
+        if (updates.update instanceof TLRPC.TL_updateNewMessage && ((TLRPC.TL_updateNewMessage) updates.update).message.action instanceof TLRPC.TL_messageActionStarGiftUnique) {
             message = ((TLRPC.TL_updateNewMessage) updates.update).message;
 //        } else if (updates.update instanceof TLRPC.TL_updateEditMessage) {
 //            message = ((TLRPC.TL_updateEditMessage) updates.update).message;
         } else if (updates.updates != null) {
             for (int i = 0; i < updates.updates.size(); ++i) {
                 final TLRPC.Update update = updates.updates.get(i);
-                if (update instanceof TLRPC.TL_updateNewMessage) {
+                if (update instanceof TLRPC.TL_updateNewMessage && ((TLRPC.TL_updateNewMessage) update).message.action instanceof TLRPC.TL_messageActionStarGiftUnique) {
                     message = ((TLRPC.TL_updateNewMessage) update).message;
                     break;
                 }// else if (update instanceof TLRPC.TL_updateEditMessage) {
@@ -6133,9 +6132,44 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 return 1;
             }
         }
-        StarsController.getInstance(currentAccount).invalidateProfileGifts(getDialogId());
-        dismiss();
-        return 0;
+        loadUpgradedGift(fromGift, done);
+        return 2;
+    }
+
+    private void loadUpgradedGift(TL_stars.InputSavedStarGift inputGift, Runnable done) {
+        if (inputGift == null) {
+            button.setLoading(false);
+            return;
+        }
+        // Some private-server upgrades arrive as a separate push, rather than in the RPC result.
+        // Read the same saved gift; never repeat the payment or the upgrade operation.
+        final TL_stars.getSavedStarGift request = new TL_stars.getSavedStarGift();
+        request.stargift.add(inputGift);
+        ConnectionsManager.getInstance(currentAccount).sendRequest(request, (result, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (isDismissed()) return;
+            if (result instanceof TL_stars.TL_payments_savedStarGifts) {
+                final TL_stars.TL_payments_savedStarGifts gifts = (TL_stars.TL_payments_savedStarGifts) result;
+                MessagesController.getInstance(currentAccount).putUsers(gifts.users, false);
+                MessagesController.getInstance(currentAccount).putChats(gifts.chats, false);
+                for (TL_stars.SavedStarGift gift : gifts.gifts) {
+                    if (gift.gift instanceof TL_stars.TL_starGiftUnique && eq(gift, inputGift)) {
+                        final int index = getListPosition();
+                        if (giftsList != null && index >= 0) giftsList.set(index, gift);
+                        rolling = true;
+                        set(gift, giftsList);
+                        rolling = false;
+                        sample_attributes = null;
+                        StarsController.getInstance(currentAccount).invalidateProfileGifts(getDialogId());
+                        AndroidUtilities.runOnUIThread(done);
+                        return;
+                    }
+                }
+            }
+            button.setLoading(false);
+            StarsController.getInstance(currentAccount).invalidateProfileGifts(getDialogId());
+            if (error != null) getBulletinFactory().showForError(error);
+            else getBulletinFactory().createErrorBulletin(getString(R.string.UnknownError)).show();
+        }));
     }
 
     private void doUpgrade() {
@@ -6178,6 +6212,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 }
                 AndroidUtilities.runOnUIThread(() -> {
                     if (err != null || !(res instanceof TLRPC.Updates)) {
+                        button.setLoading(false);
                         getBulletinFactory()
                             .showForError(err);
                         return;
@@ -6320,6 +6355,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                         sheet.show();
                     });
                 } else {
+                    button.setLoading(false);
                     getBulletinFactory()
                         .showForError(err2);
                 }
