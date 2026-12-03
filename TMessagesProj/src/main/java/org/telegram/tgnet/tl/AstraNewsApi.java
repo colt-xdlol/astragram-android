@@ -18,9 +18,9 @@ public final class AstraNewsApi {
                 SerializedData payload = new SerializedData();
                 try {
                     request.serializeToStream(payload);
-                    stream.writeInt32(0xdd289f8e);
+                    stream.writeInt32(0x735787a8);
                     stream.writeString("astragram-news-v1:" + Base64.encodeToString(payload.toByteArray(), Base64.NO_WRAP));
-                    stream.writeInt32(0xc4f9186b);
+                    stream.writeInt32(0x4e455753);
                 } finally { payload.cleanup(); }
             }
             @Override public TLObject deserializeResponse(InputSerializedData stream, int constructor, boolean exception) {
