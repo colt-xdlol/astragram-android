@@ -128,7 +128,7 @@ public final class AstraNewsActivity extends BaseFragment {
         TLObject request;
         if(tab==0){AstraNewsApi.GetForYou r=new AstraNewsApi.GetForYou();if(!query.isEmpty())r.query=query;request=r;}
         else {AstraNewsApi.GetFeed r=new AstraNewsApi.GetFeed();if(!refresh){r.offsetPosition=older;r.addOffset=1;}request=r;}
-        int id=getConnectionsManager().sendRequest(request,(response,error)->AndroidUtilities.runOnUIThread(()->{
+        int id=getConnectionsManager().sendRequest(AstraNewsApi.transport(request),(response,error)->AndroidUtilities.runOnUIThread(()->{
             if(destroyed||generation!=requestGeneration||tab!=requestTab)return;loading=false;
             if(error!=null){status.setText(text(R.string.AstraNewsLoadError)+" ("+error.text+")");return;}
             if(response instanceof AstraNewsApi.ForYou){
@@ -140,13 +140,13 @@ public final class AstraNewsActivity extends BaseFragment {
                 if(refresh)added.clear();ArrayList<AstraNewsApi.Item> items=new ArrayList<>();HashMap<String,AstraNewsApi.Item> groups=new HashMap<>();
                 for(TLRPC.Message m:p.messages){String key=channel(m)+":"+(m.grouped_id!=0?"a"+m.grouped_id:"m"+m.id);AstraNewsApi.Item item=groups.get(key);if(item==null){groups.put(key,item=new AstraNewsApi.Item());items.add(item);}item.messages.add(m);}
                 append(added,items);hasMore=!p.messages.isEmpty();
-                if(p.maxPosition!=null){AstraNewsApi.ReadFeed read=new AstraNewsApi.ReadFeed();read.position=p.maxPosition;int mark=getConnectionsManager().sendRequest(read,(r,e)->{});getConnectionsManager().bindRequestToGuid(mark,classGuid);}
+                if(p.maxPosition!=null){AstraNewsApi.ReadFeed read=new AstraNewsApi.ReadFeed();read.position=p.maxPosition;int mark=getConnectionsManager().sendRequest(AstraNewsApi.transport(read),(r,e)->{});getConnectionsManager().bindRequestToGuid(mark,classGuid);}
             }else{status.setText(text(R.string.AstraNewsLoadError));return;}
             filter();
         }));getConnectionsManager().bindRequestToGuid(id,classGuid);
     }
     private void interests(){
-        int id=getConnectionsManager().sendRequest(new AstraNewsApi.GetInterests(),(response,error)->AndroidUtilities.runOnUIThread(()->{
+        int id=getConnectionsManager().sendRequest(AstraNewsApi.transport(new AstraNewsApi.GetInterests()),(response,error)->AndroidUtilities.runOnUIThread(()->{
             if(destroyed||getParentActivity()==null)return;
             if(error!=null||!(response instanceof AstraNewsApi.Interests)){status.setText(text(R.string.AstraNewsLoadError));return;}
             AstraNewsApi.Interests result=(AstraNewsApi.Interests)response;HashSet<Integer> selected=new HashSet<>(result.selected);
@@ -155,14 +155,14 @@ public final class AstraNewsActivity extends BaseFragment {
             ScrollView scroll=new ScrollView(getParentActivity());scroll.addView(content);
             showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(text(R.string.AstraNewsInterests)).setView(scroll).setNegativeButton(text(R.string.Cancel),null).setPositiveButton(text(R.string.Save),(dialog,which)->{
                 AstraNewsApi.SetInterests save=new AstraNewsApi.SetInterests();save.ids.addAll(selected);
-                int task=getConnectionsManager().sendRequest(save,(r,e)->AndroidUtilities.runOnUIThread(()->{if(destroyed)return;if(e!=null)status.setText(text(R.string.AstraNewsLoadError));else{forYou.removeIf(i->i.interests);if(tab==0)load(true);}}));getConnectionsManager().bindRequestToGuid(task,classGuid);
+                int task=getConnectionsManager().sendRequest(AstraNewsApi.transport(save),(r,e)->AndroidUtilities.runOnUIThread(()->{if(destroyed)return;if(e!=null)status.setText(text(R.string.AstraNewsLoadError));else{forYou.removeIf(i->i.interests);if(tab==0)load(true);}}));getConnectionsManager().bindRequestToGuid(task,classGuid);
             }).create());
         }));getConnectionsManager().bindRequestToGuid(id,classGuid);
     }
     private void subscription(TLRPC.Message message){
         TLRPC.Chat chat=channels.get(channel(message));if(chat==null)return;boolean on=(chat.flags2&(1<<21))==0;
         AstraNewsApi.EditSubscription r=new AstraNewsApi.EditSubscription();r.channel=MessagesController.getInputChannel(chat);r.enabled=on;
-        int id=getConnectionsManager().sendRequest(r,(response,error)->AndroidUtilities.runOnUIThread(()->{
+        int id=getConnectionsManager().sendRequest(AstraNewsApi.transport(r),(response,error)->AndroidUtilities.runOnUIThread(()->{
             if(destroyed)return;if(error!=null){status.setText(text(R.string.AstraNewsLoadError)+" ("+error.text+")");return;}
             chat.flags2=on?chat.flags2|(1<<21):chat.flags2&~(1<<21);adapter.notifyDataSetChanged();added.clear();older=null;hasMore=true;if(tab==1)load(true);
         }));getConnectionsManager().bindRequestToGuid(id,classGuid);

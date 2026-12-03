@@ -3,12 +3,32 @@ package org.telegram.tgnet.tl;
 import org.telegram.tgnet.InputSerializedData;
 import org.telegram.tgnet.OutputSerializedData;
 import org.telegram.tgnet.TLMethod;
+import org.telegram.tgnet.SerializedData;
+import android.util.Base64;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import java.util.ArrayList;
 
 /** AstraGram's restored Telegram News protocol. IDs match the shared iOS/server schema. */
 public final class AstraNewsApi {
+    /** News extension envelope understood by the server's fixed SessionServer protocol. */
+    public static TLObject transport(TLObject request) {
+        return new TLObject() {
+            @Override public void serializeToStream(OutputSerializedData stream) {
+                SerializedData payload = new SerializedData();
+                try {
+                    request.serializeToStream(payload);
+                    stream.writeInt32(0xdd289f8e);
+                    stream.writeString("astragram-news-v1:" + Base64.encodeToString(payload.toByteArray(), Base64.NO_WRAP));
+                    stream.writeInt32(0xc4f9186b);
+                } finally { payload.cleanup(); }
+            }
+            @Override public TLObject deserializeResponse(InputSerializedData stream, int constructor, boolean exception) {
+                return request.deserializeResponse(stream, constructor, exception);
+            }
+        };
+    }
+
     private static int vector(InputSerializedData s, boolean e) {
         if (s.readInt32(e) != 0x1cb5c415) throw new IllegalStateException("Invalid News vector");
         int count = s.readInt32(e);
