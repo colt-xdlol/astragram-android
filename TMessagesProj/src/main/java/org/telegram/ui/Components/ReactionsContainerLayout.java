@@ -1068,6 +1068,16 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                 return;
             }
         }
+        if (type == TYPE_DEFAULT && reactionsChat == null && channelReactions && messageObject != null) {
+            long channelId = -messageObject.getDialogId();
+            reactionsChat = MessagesController.getInstance(currentAccount).getChatFull(channelId);
+            if (reactionsChat == null) {
+                waitingLoadingChatId = channelId;
+                MessagesController.getInstance(currentAccount).loadFullChat(channelId, 0, true);
+                setVisibility(View.INVISIBLE);
+                return;
+            }
+        }
         hasStar = false;
         if (type == TYPE_TAGS) {
             allReactionsAvailable = UserConfig.getInstance(currentAccount).isPremium();
@@ -2340,8 +2350,9 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.chatInfoDidLoad) {
             TLRPC.ChatFull chatFull = (TLRPC.ChatFull) args[0];
-            if (chatFull.id == waitingLoadingChatId && getVisibility() != View.VISIBLE && !(chatFull.available_reactions instanceof TLRPC.TL_chatReactionsNone)) {
-                setMessage(messageObject, null, true);
+            if (chatFull.id == waitingLoadingChatId && getVisibility() != View.VISIBLE && (!(chatFull.available_reactions instanceof TLRPC.TL_chatReactionsNone) || chatFull.paid_reactions_available)) {
+                setMessage(messageObject, chatFull, true);
+                waitingLoadingChatId = 0;
                 setVisibility(View.VISIBLE);
                 startEnterAnimation(false);
             }

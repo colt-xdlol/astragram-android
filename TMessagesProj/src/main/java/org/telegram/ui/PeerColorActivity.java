@@ -510,11 +510,11 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                                     index2gift.put(tabs.size(), starGift);
                                     final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
                                     textPaint.setTextSize(dp(14));
-                                    final SpannableStringBuilder sb = new SpannableStringBuilder("x ");
+                                    final SpannableStringBuilder sb = new SpannableStringBuilder("x\u00a0\u00a0");
                                     final AnimatedEmojiSpan span = new AnimatedEmojiSpan(starGift.getDocument(), textPaint.getFontMetricsInt());
                                     span.size = dp(14);
                                     sb.setSpan(span, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                                    sb.append(starGift.title);
+                                    sb.append(TextUtils.isEmpty(starGift.title) ? getString(R.string.Gift2Gift) : starGift.title.trim());
                                     tabs.add(sb);
                                 }
                             }

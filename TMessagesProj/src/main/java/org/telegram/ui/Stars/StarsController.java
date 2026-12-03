@@ -2642,11 +2642,16 @@ public class StarsController {
         final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(res instanceof TLRPC.TL_payments_paymentFormStarGift)) {
                 bulletinError(err, "NO_PAYMENT_FORM");
-                whenDone.run(false, null);
+                if (whenDone != null) whenDone.run(false, null);
                 return;
             }
 
             final TLRPC.TL_payments_paymentFormStarGift form = (TLRPC.TL_payments_paymentFormStarGift) res;
+            if (form.invoice == null || form.invoice.prices == null) {
+                bulletinError("NO_PAYMENT_FORM");
+                if (whenDone != null) whenDone.run(false, null);
+                return;
+            }
             TL_stars.TL_payments_sendStarsForm req2 = new TL_stars.TL_payments_sendStarsForm();
             req2.form_id = form.form_id;
             req2.invoice = inputInvoice;
@@ -2823,7 +2828,7 @@ public class StarsController {
 
     public static long getFormStarsPrice(TLRPC.PaymentForm form) {
         long stars = 0;
-        if (form != null) {
+        if (form != null && form.invoice != null && form.invoice.prices != null) {
             for (TLRPC.TL_labeledPrice price : form.invoice.prices) {
                 stars += price.amount;
             }

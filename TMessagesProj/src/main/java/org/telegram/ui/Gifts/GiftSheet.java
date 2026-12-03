@@ -2957,6 +2957,12 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                 }
             }
 
+            // The catalogue can rename/reorder gifts without changing the tab count.
+            for (int i = 0; i < this.tabs.size(); ++i) {
+                this.tabs.get(i).setText(tabs.get(i));
+                this.tabs.get(i).setContentDescription(tabs.get(i).toString());
+            }
+            selected = Math.max(0, Math.min(selected, Math.max(0, this.tabs.size() - 1)));
             this.selected = selected;
             if (!animated) {
                 animatedSelected.set(selected, true);

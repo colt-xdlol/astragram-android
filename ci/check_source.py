@@ -21,3 +21,13 @@ for path in (root/'TMessagesProj/src/main/res').glob('values*/strings.xml'):
 assert '"Russian"' in (root/'TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java').read_text()
 assert 'class AstraNewsActivity' in (root/'TMessagesProj/src/main/java/org/telegram/ui/AstraNewsActivity.java').read_text()
 print('Server IP, RSA key, News, Russian resources and native page-size configuration verified')
+
+ru=ET.parse(root/'TMessagesProj/src/main/res/values-ru/strings.xml').getroot()
+ru_names={node.attrib.get('name') for node in ru}
+assert len(ru_names)>10000, 'Russian must be bundled, not depend on a cloud download'
+for family in ('Subscribers','CommentsNoNumber','Option'):
+    for suffix in ('zero','one','two','few','many','other'):
+        assert family+'_'+suffix in ru_names, (family,suffix)
+image=(root/'TMessagesProj/jni/image.cpp').read_text()
+assert not re.search(r'"AndroidBitmap_[^"]*"\s*\+\s*reason',image), 'JNI error message uses pointer arithmetic'
+print('Russian plural forms and bitmap failure paths verified')

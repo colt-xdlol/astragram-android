@@ -2551,6 +2551,15 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         public void setPreviewingAttributes(/* int page = 1, */ArrayList<TL_stars.StarGiftAttribute> sampleAttributes) {
             final int page = 1;
 
+            // A private server may have only part of the collectible preview configured.
+            // Keep the original gift picture until all three attribute types are available.
+            if (sampleAttributes == null
+                    || findAttribute(sampleAttributes, TL_stars.starGiftAttributeModel.class) == null
+                    || findAttribute(sampleAttributes, TL_stars.starGiftAttributePattern.class) == null
+                    || findAttribute(sampleAttributes, TL_stars.starGiftAttributeBackdrop.class) == null) {
+                AndroidUtilities.cancelRunOnUIThread(checkToRotateRunnable);
+                return;
+            }
             this.sampleAttributes = sampleAttributes;
             models = new BagRandomizer(findAttributes(sampleAttributes, TL_stars.starGiftAttributeModel.class));
             patterns = new BagRandomizer(findAttributes(sampleAttributes, TL_stars.starGiftAttributePattern.class));
@@ -5759,7 +5768,11 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         if (sample_attributes == null || paid_stars <= 0 && upgrade_form == null) {
             if (sample_attributes == null) {
                 StarsController.getInstance(currentAccount).getStarGiftPreview(gift_id, preview -> {
-                    if (preview == null) return;
+                    if (isDismissed()) return;
+                    if (preview == null || preview.sample_attributes == null || preview.sample_attributes.isEmpty()) {
+                        getBulletinFactory().createErrorBulletin(getString(R.string.UnknownError)).show();
+                        return;
+                    }
                     sample_attributes = preview.sample_attributes;
                     prices = preview.prices;
                     next_prices = preview.next_prices;
@@ -5794,6 +5807,11 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                     if (res instanceof TLRPC.PaymentForm) {
                         TLRPC.PaymentForm form = (TLRPC.PaymentForm) res;
                         MessagesController.getInstance(currentAccount).putUsers(form.users, false);
+                        if (isDismissed()) return;
+                        if (form.invoice == null || form.invoice.prices == null) {
+                            getBulletinFactory().createErrorBulletin(getString(R.string.UnknownError)).show();
+                            return;
+                        }
                         upgrade_form = form;
                         openUpgradeAfter();
                     } else {
@@ -5827,12 +5845,12 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             return;
         }
 
-        if (sample_attributes == null || stars <= 0 && upgrade_form == null) {
+        if (sample_attributes == null || sample_attributes.isEmpty() || stars <= 0 && upgrade_form == null) {
             return;
         }
 
         long price = 0;
-        if (upgrade_form != null) {
+        if (upgrade_form != null && upgrade_form.invoice != null) {
             for (int i = 0; i < upgrade_form.invoice.prices.size(); ++i) {
                 price += upgrade_form.invoice.prices.get(i).amount;
             }
@@ -5910,7 +5928,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void openUpgradePrices() {
-        if (upgrade_form == null) return;
+        if (upgrade_form == null || upgrade_form.invoice == null) return;
 
         long form_price = 0;
         for (int i = 0; i < upgrade_form.invoice.prices.size(); ++i) {
@@ -5959,7 +5977,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         }
 
         long form_price = 0;
-        if (upgrade_form != null) {
+        if (upgrade_form != null && upgrade_form.invoice != null) {
             for (int i = 0; i < upgrade_form.invoice.prices.size(); ++i) {
                 form_price += upgrade_form.invoice.prices.get(i).amount;
             }

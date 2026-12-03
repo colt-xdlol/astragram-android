@@ -5408,6 +5408,19 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             doneItem.setTranslationX(-(dp(12 + 7 * (1 - moveProgress)) + rtl * (1f - moveProgress)));
         }
 
+        if (pollAlpha > 0 || todoAlpha > 0) {
+            selectedMenuItem.animate().cancel();
+            selectedMenuItem.setVisibility(View.INVISIBLE);
+            selectedMenuItem.setClickable(false);
+            if (searchItem != null) {
+                searchItem.animate().cancel();
+                searchItem.setVisibility(View.INVISIBLE);
+                searchItem.setClickable(false);
+            }
+            if (motionItem != null) motionItem.setVisibility(View.GONE);
+        } else {
+            if (searchItem != null) searchItem.setClickable(true);
+        }
         doneItemAlphaByLayout = Math.max(todoAlpha, pollAlpha);
         checkUi_doneItemVisibility();
     }

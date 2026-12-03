@@ -1522,7 +1522,7 @@ public class LocaleController {
         param = key + "_" + param;
         int resourceId = ApplicationLoader.applicationContext.getResources().getIdentifier(param, "string", ApplicationLoader.applicationContext.getPackageName());
         int fallbackResourceId = ApplicationLoader.applicationContext.getResources().getIdentifier(key + "_other", "string", ApplicationLoader.applicationContext.getPackageName());
-        return getString(param, key + "_other", resourceId, fallbackResourceId);
+        return getString(param, key + "_other", fallbackResourceId, resourceId);
     }
 
     public static String formatPluralString(String key, int plural, Object... args) {
@@ -1668,40 +1668,25 @@ public class LocaleController {
     }
 
     public static String formatString(String key, String fallback, int res, int fallbackRes, Object... args) {
-        try {
-            String value = BuildVars.USE_CLOUD_STRINGS ? getInstance().localeValues.get(key) : null;
-            if (value == null) {
-                if (BuildVars.USE_CLOUD_STRINGS && fallback != null) {
-                    value = getInstance().localeValues.get(fallback);
-                }
-                if (value == null) {
-                    if (res != 0) {
-                        try {
-                            value = ApplicationLoader.applicationContext.getString(res);
-                        } catch (Exception e) {
-                            if (fallbackRes != 0) {
-                                try {
-                                    value = ApplicationLoader.applicationContext.getString(fallbackRes);
-                                } catch (Exception ignored) {}
-                            }
-                        }
-                    } else if (fallbackRes != 0) {
-                        try {
-                            value = ApplicationLoader.applicationContext.getString(fallbackRes);
-                        } catch (Exception ignored) {}
-                    }
-                }
-            }
-
-            if (getInstance().currentLocale != null) {
-                return String.format(getInstance().currentLocale, value, args);
-            } else {
-                return String.format(value, args);
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-            return "LOC_ERR: " + key;
+        LocaleController controller = getInstance();
+        String[] templates = new String[4];
+        if (BuildVars.USE_CLOUD_STRINGS) {
+            templates[0] = controller.localeValues.get(key);
+            templates[1] = fallback == null ? null : controller.localeValues.get(fallback);
         }
+        try { if (res != 0) templates[2] = ApplicationLoader.applicationContext.getString(res); } catch (Exception e) { FileLog.e(e); }
+        try { if (fallbackRes != 0) templates[3] = ApplicationLoader.applicationContext.getString(fallbackRes); } catch (Exception e) { FileLog.e(e); }
+        for (String template : templates) {
+            if (template == null || template.startsWith("LOC_ERR")) continue;
+            try {
+                return String.format(controller.currentLocale != null ? controller.currentLocale : Locale.getDefault(), template, args);
+            } catch (java.util.IllegalFormatException e) {
+                // A stale cloud translation must not hide a valid bundled translation.
+                FileLog.e(e);
+            }
+        }
+        FileLog.e("Missing translation: " + key);
+        return key;
     }
 
     public static CharSequence formatSpannable(@StringRes int res, Object... args) {

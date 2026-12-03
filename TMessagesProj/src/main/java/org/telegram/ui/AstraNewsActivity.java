@@ -44,7 +44,7 @@ import java.util.Locale;
 
 /** Native News reader backed by the same private feed protocol as AstraGram iOS. */
 public final class AstraNewsActivity extends BaseFragment {
-    private final ArrayList<AstraNewsApi.Item> forYou=new ArrayList<>(),added=new ArrayList<>(),visible=new ArrayList<>();
+    private final ArrayList<AstraNewsApi.Item> forYou=new ArrayList<>(),added=new ArrayList<>(),searchResults=new ArrayList<>(),visible=new ArrayList<>();
     private final HashMap<Long,TLRPC.Chat> channels=new HashMap<>();
     private final HashMap<Long,TLRPC.User> users=new HashMap<>();
     private Adapter adapter;
@@ -101,7 +101,7 @@ public final class AstraNewsActivity extends BaseFragment {
         v.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));v.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector),2));
         v.setOnClickListener(x->action.run());return v;
     }
-    private ArrayList<AstraNewsApi.Item> current(){return tab==0?forYou:added;}
+    private ArrayList<AstraNewsApi.Item> current(){return tab==0?(query.isEmpty()?forYou:searchResults):added;}
     private void switchTab(int value){if(tab==value)return;tab=value;generation++;loading=false;hasMore=true;filter();if(current().isEmpty())load(true);}
     private void filter(){
         visible.clear();String q=query.toLowerCase(Locale.ROOT);
@@ -133,7 +133,8 @@ public final class AstraNewsActivity extends BaseFragment {
             if(error!=null){status.setText(text(R.string.AstraNewsLoadError)+" ("+error.text+")");return;}
             if(response instanceof AstraNewsApi.ForYou){
                 AstraNewsApi.ForYou f=(AstraNewsApi.ForYou)response;storePeers(f.chats,f.users);
-                if(refresh&&!f.items.isEmpty())forYou.clear();append(forYou,f.items);hasMore=!f.items.isEmpty();if(query.isEmpty())save();
+                ArrayList<AstraNewsApi.Item> target=query.isEmpty()?forYou:searchResults;
+                if(refresh&&(target==searchResults||!f.items.isEmpty()))target.clear();append(target,f.items);hasMore=!f.items.isEmpty();if(query.isEmpty())save();
             }else if(response instanceof AstraNewsApi.Page){
                 AstraNewsApi.Page p=(AstraNewsApi.Page)response;storePeers(p.chats,p.users);older=p.minPosition;
                 if(refresh)added.clear();ArrayList<AstraNewsApi.Item> items=new ArrayList<>();HashMap<String,AstraNewsApi.Item> groups=new HashMap<>();
@@ -163,7 +164,7 @@ public final class AstraNewsActivity extends BaseFragment {
         AstraNewsApi.EditSubscription r=new AstraNewsApi.EditSubscription();r.channel=MessagesController.getInputChannel(chat);r.enabled=on;
         int id=getConnectionsManager().sendRequest(r,(response,error)->AndroidUtilities.runOnUIThread(()->{
             if(destroyed)return;if(error!=null){status.setText(text(R.string.AstraNewsLoadError)+" ("+error.text+")");return;}
-            chat.flags2=on?chat.flags2|(1<<21):chat.flags2&~(1<<21);adapter.notifyDataSetChanged();added.clear();
+            chat.flags2=on?chat.flags2|(1<<21):chat.flags2&~(1<<21);adapter.notifyDataSetChanged();added.clear();older=null;hasMore=true;if(tab==1)load(true);
         }));getConnectionsManager().bindRequestToGuid(id,classGuid);
     }
     private void open(TLRPC.Message message){Bundle args=new Bundle();args.putLong("chat_id",channel(message));args.putInt("message_id",message.id);presentFragment(new ChatActivity(args));}
