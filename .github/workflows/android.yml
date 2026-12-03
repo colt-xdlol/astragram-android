@@ -62,6 +62,8 @@ jobs:
           chmod +x gradlew
           test -s gradle/wrapper/gradle-wrapper.jar
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+      - name: Keep pinned SDK headers stable across runner downloads
+        run: python3 ci/native_source_cache.py sdk
       - name: Preserve unchanged native sources for Ninja incremental builds
         env:
           RESTORED_NATIVE_CACHE_KEY: ${{ steps.cache.outputs.cache-matched-key }}

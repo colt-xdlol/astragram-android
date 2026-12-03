@@ -8,7 +8,18 @@ files=[p for p in files if p.is_file() and not p.is_symlink()]
 def digest(p):
  with p.open('rb') as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
 mode=sys.argv[1]
-if mode=='restore':
+if mode=='sdk':
+ sdk=Path(os.environ['ANDROID_HOME'])
+ for folder,revision in [('ndk/21.4.7075529','21.4.7075529'),('cmake/3.22.1','3.22.1')]:
+  directory=sdk/folder
+  assert directory.is_dir(),directory
+  metadata=directory/'source.properties'
+  if metadata.exists():assert revision in metadata.read_text(),metadata
+  count=0
+  for path in directory.rglob('*'):
+   if path.is_file() and not path.is_symlink():os.utime(path,(946684800,946684800));count+=1
+  print('Stabilized pinned toolchain timestamps:',folder,count)
+elif mode=='restore':
  restored=0
  if state.exists():
   previous=json.loads(state.read_text())
@@ -19,7 +30,9 @@ if mode=='restore':
  else:
   # Bootstrap caches created before the content manifest was introduced.
   match=re.search(r'-([0-9a-f]{40})(?:-|$)',os.environ.get('RESTORED_NATIVE_CACHE_KEY',''))
-  if match:
+  # Only this legacy cache was verified to contain a full native rebuild.
+  # Failed pre-manifest attempts may still contain objects from older sources.
+  if match and match[1]=='b078eaa2e59e21c7ce695d2a9eae1ed5ef99cd30':
    sha=match[1]
    try:
     subprocess.run(['git','fetch','--depth=1','origin',sha],cwd=root,check=True,stdout=subprocess.DEVNULL)
