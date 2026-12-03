@@ -1,0 +1,23 @@
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+apk=Path(sys.argv[1]);sdk=Path(sys.argv[2])
+readelf=sdk/'ndk/21.4.7075529/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf'
+with zipfile.ZipFile(apk) as archive,tempfile.TemporaryDirectory() as temporary:
+    assert archive.testzip() is None
+    libraries=[name for name in archive.namelist() if name.startswith('lib/') and name.endswith('.so')]
+    abis={name.split('/')[1] for name in libraries}
+    assert {'arm64-v8a','armeabi-v7a','x86','x86_64'} <= abis, abis
+    for name in libraries:
+        if '/arm64-v8a/' not in name and '/x86_64/' not in name: continue
+        target=Path(temporary)/Path(name).name
+        target.write_bytes(archive.read(name))
+        output=subprocess.check_output([str(readelf),'-lW',str(target)],text=True)
+        loads=[line.split()[-1] for line in output.splitlines() if line.strip().startswith('LOAD ')]
+        assert loads and all(int(value,16)>=16384 for value in loads), f'16 KB ELF page alignment missing: {name}: {loads}'
+    print('Verified APK archive, 4 ABIs and 16 KB ELF LOAD alignment for 64-bit libraries')

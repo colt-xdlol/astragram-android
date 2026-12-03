@@ -1,0 +1,90 @@
+name: AstraGram Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [astragram-news]
+permissions:
+  contents: read
+concurrency:
+  group: astragram-android-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Restore Gradle downloads and incremental native build
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            TMessagesProj/.cxx
+            TMessagesProj/build
+            TMessagesProj_App/build
+          key: android-v1-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle') }}-${{ github.sha }}
+          restore-keys: |
+            android-v1-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle') }}-
+      - name: Install pinned SDK and NDK
+        run: |
+          set -euo pipefail
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;21.4.7075529' 'cmake;3.22.1'
+          java -version
+          test -x "$ANDROID_HOME/ndk/21.4.7075529/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+      - name: Verify source paths, News and Russian resources
+        run: |
+          set -euo pipefail
+          mkdir -p build/artifacts
+          python3 ci/check_source.py
+          chmod +x gradlew
+          test -s gradle/wrapper/gradle-wrapper.jar
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+      - name: Build universal APK
+        id: build
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx3072m \
+            :TMessagesProj_App:assembleBundleAfatRelease --stacktrace \
+            2>&1 | tee build/artifacts/gradle-build.log
+          APK=TMessagesProj_App/build/outputs/apk/bundleAfat/release/app.apk
+          test -s "$APK"
+          cp "$APK" build/artifacts/AstraGram-Android.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK" \
+            > build/artifacts/apk-signature.txt
+          python3 ci/check_apk.py "$APK" "$ANDROID_HOME" \
+            | tee build/artifacts/apk-compatibility.txt
+      - name: Save progress even after build failure
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            TMessagesProj/.cxx
+            TMessagesProj/build
+            TMessagesProj_App/build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Upload APK, logs and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AstraGram-Android-${{ github.run_number }}
+          path: |
+            build/artifacts/
+            TMessagesProj/build/reports/
+            TMessagesProj_App/build/reports/
+          if-no-files-found: warn
+          retention-days: 14

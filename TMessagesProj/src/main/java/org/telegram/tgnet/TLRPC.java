@@ -32473,6 +32473,9 @@ public class TLRPC {
         public static Update TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
             Update result = null;
             switch (constructor) {
+                case 0x74585fb1:
+                    result = new org.telegram.tgnet.tl.AstraNewsApi.ReadUpdate();
+                    break;
                 case TL_updateMessagePollVote.constructor:
                     result = new TL_updateMessagePollVote();
                     break;
