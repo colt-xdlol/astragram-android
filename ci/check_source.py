@@ -31,3 +31,15 @@ for family in ('Subscribers','CommentsNoNumber','Option'):
 image=(root/'TMessagesProj/jni/image.cpp').read_text()
 assert not re.search(r'"AndroidBitmap_[^"]*"\s*\+\s*reason',image), 'JNI error message uses pointer arithmetic'
 print('Russian plural forms and bitmap failure paths verified')
+
+import json
+properties = (root / 'gradle.properties').read_text()
+package = re.search(r'^APP_PACKAGE=(.+)$', properties, re.M).group(1).strip()
+for module in ('TMessagesProj_App', 'TMessagesProj_AppStandalone'):
+    firebase = json.loads((root / module / 'google-services.json').read_text())
+    info = firebase['project_info']
+    assert info['project_id'] == 'astragram-113b8', 'Use the AstraGram Firebase project'
+    app = next(client for client in firebase['client'] if client['client_info']['android_client_info']['package_name'] == package)
+    assert app['client_info']['mobilesdk_app_id'].startswith('1:' + info['project_number'] + ':android:')
+    assert len(app['api_key'][0]['current_key']) > 20
+print('AstraGram Firebase project, sender ID and Android application ID verified')

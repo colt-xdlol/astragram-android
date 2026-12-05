@@ -21,3 +21,11 @@ with zipfile.ZipFile(apk) as archive,tempfile.TemporaryDirectory() as temporary:
         loads=[line.split()[-1] for line in output.splitlines() if line.strip().startswith('LOAD ')]
         assert loads and all(int(value,16)>=16384 for value in loads), f'16 KB ELF page alignment missing: {name}: {loads}'
     print('Verified APK archive, 4 ABIs and 16 KB ELF LOAD alignment for 64-bit libraries')
+
+import json
+config = json.loads((Path(__file__).resolve().parents[1] / 'TMessagesProj_App/google-services.json').read_text())
+with zipfile.ZipFile(apk) as archive:
+    resources = archive.read('resources.arsc')
+    for value in (config['project_info']['project_id'], config['project_info']['project_number'], config['client'][0]['client_info']['mobilesdk_app_id']):
+        assert value.encode('utf-8') in resources or value.encode('utf-16le') in resources, 'Firebase configuration was not packaged: ' + value
+print('Verified packaged AstraGram Firebase configuration')
