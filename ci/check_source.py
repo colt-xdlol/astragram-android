@@ -59,3 +59,7 @@ for locale in ('values', 'values-ru'):
     for key in ('MainTabsNews', 'NewsForYou', 'NewsCompact', 'NewsExpanded', 'NewsInterests', 'NewsSaveInterests', 'NewsNewPosts'):
         assert key in names, (locale, key)
 print('Original News bottom tab, private-server feed RPCs and English/Russian resources verified')
+
+internal = connections[connections.index('private void sendRequestInternal('):]
+assert 'org.telegram.tgnet.tl.AstraNewsApi.transport(originalObject)' in internal
+print('Synchronous News telemetry uses the server extension too')
