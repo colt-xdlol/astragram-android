@@ -3816,7 +3816,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             @Override
             public void onItemClick(int id) {
                 if (id == 99091) {
-                    presentFragment(new AstraNewsActivity());
+                    presentFragment(new NewsActivity());
                     return;
                 }
                 if ((id == SearchViewPager.forwardItemId || id == SearchViewPager.gotoItemId || id == SearchViewPager.deleteItemId || id == SearchViewPager.speedItemId) && searchViewPager != null) {
