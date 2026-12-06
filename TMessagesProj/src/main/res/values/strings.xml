@@ -10698,4 +10698,6 @@
 <string name="NewsNewPostsCount">%1$d new</string>
 <string name="NewsInterestsSaved">Interests saved</string>
 <string name="NewsInterestsError">Could not save your interests. Please try again.</string>
+
+    <string name="MainTabsNews">News</string>
 </resources>

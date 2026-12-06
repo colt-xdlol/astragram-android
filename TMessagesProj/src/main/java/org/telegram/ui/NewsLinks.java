@@ -131,7 +131,7 @@ public class NewsLinks {
                 showPhoneMenu(view, span, url.substring(4));
                 return;
             }
-            if (Browser.isGetPremiumUrl(url)) {
+            if (isGetPremiumUrl(url)) {
                 Browser.openUrl(fragment.getParentActivity(), url.contains("://") ? url : "https://" + url);
                 return;
             }
@@ -254,8 +254,7 @@ public class NewsLinks {
 
     private void show(ScrimOptions dialog, ItemOptions options, LinkSpanDrawable.LinksTextView view, CharacterStyle span, CharSequence replaceText) {
         dialog.setItemOptions(options);
-        dialog.setScrim(view, span, replaceText, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
-        fragment.showDialog(dialog);
+        options.setBlur(true).show();
     }
 
     /** As ChatActivity.didLongPressLink. */
@@ -267,7 +266,7 @@ public class NewsLinks {
         final ScrimOptions dialog = makeScrim(options);
 
         final boolean allowCustomTabs = !Browser.isInternalUri(Uri.parse(str), null);
-        final boolean inAppBrowser = controller().isWebBrowserOpenInApp(str);
+        final boolean inAppBrowser = org.telegram.messenger.SharedConfig.inappBrowser;
         final boolean customTabs = inAppBrowser && allowCustomTabs;
         final boolean isHashtag = str.startsWith("#") || str.startsWith("$");
         final boolean isMail = str.startsWith("mailto:");
@@ -284,33 +283,13 @@ public class NewsLinks {
         }
         if (customTabs && !isHashtag || isMail) {
             options.add(R.drawable.msg_openin, getString(R.string.OpenInSystemBrowser2), () -> {
-                if (controller().isWebBrowserExceptionsLimitReached(true)) {
-                    feed.run();
-                    Browser.openInExternalBrowser(context, str, false);
-                } else {
-                    AlertsCreator.showOpenExternalBrowserAlert(context, resourcesProvider, str, true, true, (confirmed, checked) -> {
-                        if (confirmed) {
-                            if (checked) controller().addWebBrowserException(str, true);
-                            feed.run();
-                            Browser.openInExternalBrowser(context, str, false);
-                        }
-                    });
-                }
+                feed.run();
+                Browser.openInExternalBrowser(context, str, false);
             });
         } else if (!isMail && !isHashtag && allowCustomTabs && !inAppBrowser) {
             options.add(R.drawable.menu_website, getString(R.string.OpenInTelegramBrowser2), () -> {
-                if (controller().isWebBrowserExceptionsLimitReached(false)) {
-                    feed.run();
-                    Browser.openInTelegramBrowser(context, str, null);
-                } else {
-                    AlertsCreator.showOpenExternalBrowserAlert(context, resourcesProvider, str, false, true, (confirmed, checked) -> {
-                        if (confirmed) {
-                            if (checked) controller().addWebBrowserException(str, false);
-                            feed.run();
-                            Browser.openInTelegramBrowser(context, str, null);
-                        }
-                    });
-                }
+                feed.run();
+                Browser.openInTelegramBrowser(context, str, null);
             });
         }
 
@@ -325,11 +304,6 @@ public class NewsLinks {
             }
         });
 
-        if (inAppBrowser && !isHashtag && !isMail && !str.startsWith("tg:") && fragment.getFragmentView() instanceof android.widget.FrameLayout) {
-            options.add(R.drawable.outline_saved_24, getString(R.string.WebBookmarkAdd), () -> {
-                ArticleViewer.addBookmark(str, currentAccount(), (android.widget.FrameLayout) fragment.getFragmentView(), null, resourcesProvider);
-            });
-        }
 
         CharSequence replaceText = null;
         if (isMail) {
@@ -338,7 +312,7 @@ public class NewsLinks {
             replaceText = s;
         } else if (span instanceof URLSpanReplacement) {
             // A text link shows its URL.
-            String formattedUrl = Browser.formatUrlForDisplay(((URLSpanReplacement) span).getURL(), true);
+            String formattedUrl = formatUrlForDisplay(((URLSpanReplacement) span).getURL(), true);
             if (formattedUrl.length() > 204) formattedUrl = formattedUrl.substring(0, 204) + "…";
             SpannableString s = new SpannableString(formattedUrl);
             s.setSpan(span, 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -702,4 +676,121 @@ public class NewsLinks {
         }
         return thisPhone;
     }
+
+    private static boolean isWebAuthTokenParam(String part) {
+        final int eq = part.indexOf('=');
+        String name = eq < 0 ? part : part.substring(0, eq);
+        for (int i = 0; i < 4; ++i) {
+            final String decoded = Uri.decode(name);
+            if (TextUtils.equals(decoded, name)) break;
+            name = decoded;
+        }
+        while (name.startsWith("?")) {
+            name = name.substring(1);
+        }
+        name = name.toLowerCase();
+        return name.startsWith("tgwebauth") || name.equals("autologin_token");
+    }
+
+    private static String withoutWebAuthTokenParams(String encoded) {
+        if (encoded == null) return null;
+        final StringBuilder sb = new StringBuilder();
+        boolean removed = false, first = true;
+        for (String part : encoded.split("&", -1)) {
+            if (isWebAuthTokenParam(part)) {
+                removed = true;
+                continue;
+            }
+            if (!first) sb.append('&');
+            first = false;
+            sb.append(part);
+        }
+        return removed ? sb.toString() : null;
+    }
+
+    private static String withoutWebAuthTokenFragmentParams(String encoded) {
+        if (encoded == null) return null;
+        final int question = encoded.indexOf('?');
+        if (question < 0) {
+            return withoutWebAuthTokenParams(encoded);
+        }
+        final String routePart = encoded.substring(0, question);
+        final String paramsPart = encoded.substring(question + 1);
+        final String route = withoutWebAuthTokenParams(routePart);
+        final String params = withoutWebAuthTokenParams(paramsPart);
+        if (route == null && params == null) return null;
+        final String rest = params != null ? params : paramsPart;
+        return (route != null ? route : routePart) + (rest.isEmpty() ? "" : "?" + rest);
+    }
+
+    public static Uri withoutWebAuthTokens(Uri uri) {
+        if (uri == null || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) {
+            return uri;
+        }
+        final String query = withoutWebAuthTokenParams(uri.getEncodedQuery());
+        final String fragment = withoutWebAuthTokenFragmentParams(uri.getEncodedFragment());
+        if (query == null && fragment == null) {
+            return uri;
+        }
+        final Uri.Builder builder = uri.buildUpon();
+        if (query != null) builder.encodedQuery(query.isEmpty() ? null : query);
+        if (fragment != null) builder.encodedFragment(fragment.isEmpty() ? null : fragment);
+        return builder.build();
+    }
+
+    public static boolean isGetPremiumUrl(String url) {
+        return url != null && url.matches("(?i)^(https?://)?(t\\.me|telegram\\.me|telegram\\.dog)/getpremium([/?#].*)?$");
+    }
+    public static String formatUrlForDisplay(String url, boolean unicodeHost) {
+        if (url == null) return null;
+        try {
+            final Uri uri = Uri.parse(url);
+            if (uri.getHost() == null) return url;
+            final StringBuilder sb = new StringBuilder();
+            if (uri.getScheme() != null) {
+                sb.append(uri.getScheme()).append("://");
+            }
+            if (uri.getEncodedUserInfo() != null) {
+                sb.append(uri.getEncodedUserInfo()).append("@");
+            }
+            sb.append(unicodeHost ? Browser.IDN_toUnicode(uri.getHost()) : uri.getHost());
+            if (uri.getPort() != -1) {
+                sb.append(":").append(uri.getPort());
+            }
+            if (uri.getEncodedPath() != null) {
+                sb.append(decodeForDisplay(uri.getEncodedPath()));
+            }
+            if (uri.getEncodedQuery() != null) {
+                sb.append("?").append(decodeForDisplay(uri.getEncodedQuery()));
+            }
+            if (uri.getEncodedFragment() != null) {
+                sb.append("#").append(decodeForDisplay(uri.getEncodedFragment()));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            FileLog.e(e, false);
+            return url;
+        }
+    }
+
+    private static String decodeForDisplay(String encoded) {
+        if (encoded.indexOf('%') < 0) return encoded;
+        final String decoded = Uri.decode(encoded);
+        if (decoded.indexOf('\uFFFD') >= 0) return encoded;
+        final StringBuilder sb = new StringBuilder(decoded.length());
+        for (int i = 0; i < decoded.length(); ) {
+            final int cp = decoded.codePointAt(i);
+            final int len = Character.charCount(cp);
+            if (Character.isISOControl(cp) || Character.getType(cp) == Character.FORMAT) {
+                // keep invisible and bidi characters encoded
+                sb.append(Uri.encode(decoded.substring(i, i + len)));
+            } else {
+                sb.append(decoded, i, i + len);
+            }
+            i += len;
+        }
+        return sb.toString();
+    }
+
+
 }

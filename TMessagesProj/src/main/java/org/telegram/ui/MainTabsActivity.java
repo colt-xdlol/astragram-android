@@ -218,17 +218,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void checkContactsTabBadge() {
-        if (tabsView != null && tabs[INDEX_NEWS] != null) {
-            final boolean hasPermission = Build.VERSION.SDK_INT >= 23 && ContactsController.hasContactsPermission();
-            if (hasPermission) {
-                MessagesController.getGlobalNotificationsSettings().edit().putBoolean("askAboutContacts2", true).apply();
-            }
-            if (Build.VERSION.SDK_INT >= 23 && UserConfig.getInstance(currentAccount).syncContacts && !hasPermission && MessagesController.getGlobalNotificationsSettings().getBoolean("askAboutContacts2", true)) {
-                tabs[INDEX_NEWS].setCounter("!", true, true);
-            } else {
-                tabs[INDEX_NEWS].setCounter(null, true, true);
-            }
-        }
+        if (tabs != null && tabs[INDEX_NEWS] != null) tabs[INDEX_NEWS].setCounter(null, true, true);
     }
 
     @Override
@@ -477,6 +467,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         if (viewPager != null) {
             final int currentPosition = viewPager.getCurrentPosition();
+            BaseFragment currentFragment = getCurrentVisibleFragment();
+            if (currentFragment instanceof TabFragmentDelegate) ((TabFragmentDelegate) currentFragment).onParentTabAppear();
             if (currentPosition != POSITION_CALLS_OR_SETTINGS && dropCallsFragmentAfterPageScroll) {
                 dropFragmentAtPosition(POSITION_CALLS_OR_SETTINGS);
                 dropCallsFragmentAfterPageScroll = false;

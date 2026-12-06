@@ -163,11 +163,11 @@ public final class FeedReports {
             }
             pending.clear();
             for (String key : byPeer.keySet()) for (List<FeedTelemetry.Metric> call : FeedTelemetry.calls(byPeer.get(key))) {
-                TLRPC.TL_messages_reportReadMetrics req = new TLRPC.TL_messages_reportReadMetrics();
+                TL_feed.TL_messages_reportReadMetrics req = new TL_feed.TL_messages_reportReadMetrics();
                 req.peer = peers.get(key);
                 req.metrics = new ArrayList<>();
                 for (FeedTelemetry.Metric m : call) {
-                    TLRPC.TL_inputMessageReadMetric t = new TLRPC.TL_inputMessageReadMetric();
+                    TL_feed.TL_inputMessageReadMetric t = new TL_feed.TL_inputMessageReadMetric();
                     t.msg_id = m.msgId;
                     t.view_id = m.viewId;
                     t.time_in_view_ms = m.inView;
@@ -362,7 +362,7 @@ public final class FeedReports {
                 queue.postRunnable(() -> done.done(FeedTelemetry.Outbox.RETRY), 0);
                 return null;
             }
-            TLRPC.TL_messages_reportFeedEvents events = new TLRPC.TL_messages_reportFeedEvents();
+            TL_feed.TL_messages_reportFeedEvents events = new TL_feed.TL_messages_reportFeedEvents();
             TLObject req = events;
             for (FeedTelemetry.Event e : batch) {
                 TLRPC.InputPeer peer = peer(account, e.dialogId, e.accessHash, e.via, e.viaMsg);
@@ -378,7 +378,7 @@ public final class FeedReports {
                     req = e.action.equals(FeedTelemetry.Event.LIKE) ? like : dislike;
                     break;
                 }
-                TLRPC.TL_inputFeedEvent t = new TLRPC.TL_inputFeedEvent();
+                TL_feed.TL_inputFeedEvent t = new TL_feed.TL_inputFeedEvent();
                 t.peer = peer;
                 t.msg_id = e.msgId;
                 t.action = e.action;

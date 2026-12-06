@@ -22,6 +22,7 @@ import org.telegram.ui.ActionBar.Theme;
 import java.util.Random;
 
 public class FlickerLoadingView extends View implements Theme.Colorable {
+    public static final int FEED_ITEM = 1001;
 
     public final static int DIALOG_TYPE = 1;
     public final static int PHOTOS_TYPE = 2;
@@ -180,7 +181,25 @@ public class FlickerLoadingView extends View implements Theme.Colorable {
             }
             canvas.drawRect(0,0, getMeasuredWidth(), dp(32), colorKey3 >= 0 ? headerPaint : paint);
         }
-        if (getViewType() == DIALOG_CELL_TYPE) {
+        if (getViewType() == FEED_ITEM) {
+            canvas.save();
+            if (LocaleController.isRTL) canvas.scale(-1, 1, getMeasuredWidth() / 2f, 0);
+            int k = 0;
+            while (h < getMeasuredHeight()) {
+                canvas.drawCircle(dp(22), h + dp(18), dp(8), paint);
+                rectF.set(dp(36), h + dp(12), dp(128), h + dp(24));
+                canvas.drawRoundRect(rectF, dp(4), dp(4), paint);
+                rectF.set(getMeasuredWidth() - dp(83), h + dp(10), getMeasuredWidth() - dp(11), h + dp(82));
+                canvas.drawRoundRect(rectF, dp(8), dp(8), paint);
+                for (int line = 0; line < 3; line++) {
+                    rectF.set(dp(14), h + dp(33 + line * 18), getMeasuredWidth() - dp(line == 2 ? 136 : 100), h + dp(45 + line * 18));
+                    canvas.drawRoundRect(rectF, dp(4), dp(4), paint);
+                }
+                h += getCellHeight(getMeasuredWidth());
+                if (isSingleCell && ++k >= itemsCount) break;
+            }
+            canvas.restore();
+        } else if (getViewType() == DIALOG_CELL_TYPE) {
             int k = 0;
             while (h <= getMeasuredHeight()) {
                 int childH = getCellHeight(getMeasuredWidth());
@@ -951,6 +970,7 @@ public class FlickerLoadingView extends View implements Theme.Colorable {
 
     private int getCellHeight(int width) {
         switch (getViewType()) {
+            case FEED_ITEM: return dp(org.telegram.ui.Cells.FeedItemCell.HEIGHT);
             case DIALOG_CELL_TYPE:
                 return dp((SharedConfig.useThreeLinesLayout ? 78 : 72) + 1);
             case TOPIC_CELL_TYPE:

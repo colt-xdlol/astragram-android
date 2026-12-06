@@ -10531,4 +10531,35 @@
     <string name="Subscribers_two">%1$d подписчиков</string>
     <string name="Subscribers_few">%1$d подписчика</string>
     <string name="Subscribers_many">%1$d подписчиков</string>
+
+    <string name="MainTabsNews">Новости</string>
+    <string name="NewsCaughtUpSubtitle">Мир подождёт. Самое время немного отдохнуть.</string>
+    <string name="NewsCaughtUpSubtitleHeadlines">Ваш мозг заслужил небольшой отдых.</string>
+    <string name="NewsCaughtUpSubtitleScroll">Пора создавать собственные новости.</string>
+    <string name="NewsCaughtUpTitle">Вы всё прочитали!</string>
+    <string name="NewsCaughtUpTitleHeadlines">Больше никаких заголовков!</string>
+    <string name="NewsCaughtUpTitleScroll">Лента закончилась.</string>
+    <string name="NewsCollapsePost">Свернуть</string>
+    <string name="NewsCompact">Компактный вид</string>
+    <string name="NewsExpandPost">Развернуть</string>
+    <string name="NewsExpanded">Развёрнутый вид</string>
+    <string name="NewsForYou">Для вас</string>
+    <string name="NewsInteresting">Интересно</string>
+    <string name="NewsInterestingDone">Вы будете видеть больше похожих публикаций.</string>
+    <string name="NewsInterests">Что вам интересно?</string>
+    <string name="NewsInterestsError">Не удалось сохранить интересы. Попробуйте ещё раз.</string>
+    <string name="NewsInterestsSaved">Интересы сохранены</string>
+    <string name="NewsNewPosts">Новые публикации</string>
+    <string name="NewsNewPostsCount">Новых: %1$d</string>
+    <string name="NewsNotInterested">Не интересно</string>
+    <string name="NewsNotInterestedDone">Вы будете видеть меньше похожих публикаций.</string>
+    <string name="NewsSaveInterests">Сохранить интересы</string>
+    <string name="OpenInSystemBrowser2">Открыть в браузере</string>
+    <string name="OpenInTelegramBrowser2">Открыть в приложении</string>
+    <string name="WalletAddressCopiedBulletin">Адрес скопирован.</string>
+    <string name="WalletAddressNoLinkedAccount">К этому адресу не привязан аккаунт AstraGram.</string>
+    <string name="WalletCopyAddress">Скопировать адрес</string>
+    <string name="WalletSendMoney">Отправить средства</string>
+    <string name="WalletViewInExplorer">Посмотреть в обозревателе</string>
+    <string name="WebBookmarkAdd">Добавить закладку</string>
 </resources>

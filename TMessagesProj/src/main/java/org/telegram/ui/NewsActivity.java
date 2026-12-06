@@ -225,8 +225,8 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
 
     @Override public boolean onFragmentCreate() {
         if (!super.onFragmentCreate()) return false;
-        getNotificationCenter().addWeakObserver(this, NotificationCenter.channelNewsUpdated);
-        getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
+        getNotificationCenter().addObserver(this, NotificationCenter.channelNewsUpdated);
+        getNotificationCenter().addObserver(this, NotificationCenter.didReceiveNewMessages);
         for (int i = 0; i < reads.length; i++) reads[i] = new FeedReports.Reads(currentAccount, surface(i));
         AndroidUtilities.runOnUIThread(telemetryTick, 100);
         FeedReports.resume(currentAccount);
@@ -328,7 +328,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
             }
         };
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
-            androidx.core.graphics.Insets system = AndroidUtilities.getDefaultWindowInsets(insets, false);
+            androidx.core.graphics.Insets system = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             navigationBarHeight = system.bottom;
             targetImeHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
             view.setPadding(system.left, view.getPaddingTop(), system.right, 0);
@@ -396,7 +396,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
                     }
                 };
                 // The drop wears the tabs pill's glass: its fill, rim and tight shadow.
-                state.refreshLayout.setIndicatorGlass(getBaseSimpleGlass().factory, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
+                state.refreshLayout.setIndicatorGlass(getBaseSimpleGlass().factory, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
                 createNewPostsPill(context, viewType);
                 state.refreshLayout.addView(state.newPostsPillContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 52, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
                 updateNewPostsPillPosition(viewType);
@@ -607,7 +607,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         });
         // The glass (header, tab bar) is captured anew as the list scrolls, its rows come and go and results arrive:
         // search results that arrived after the last capture were missing from it.
-        glassEngine.addScrolledView(list);
+        getBaseSimpleGlass().observe(list);
         return list;
     }
 
@@ -718,7 +718,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
     }
 
     private static org.telegram.ui.Components.RLottieDrawable toggleLottie(int res, View parent) {
-        org.telegram.ui.Components.RLottieDrawable drawable = new org.telegram.ui.Components.RLottieDrawable(res, dp(24), dp(24));
+        org.telegram.ui.Components.RLottieDrawable drawable = new org.telegram.ui.Components.RLottieDrawable(res, "astragram_news_" + res, dp(24), dp(24));
         drawable.setMasterParent(parent);
         drawable.setAllowDecodeSingleFrame(true);
         drawable.setPlayInDirectionOfCustomEndFrame(true);
@@ -728,7 +728,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
 
     private int getHeaderHeight() {
         if (simpleActionBar == null) return ActionBar.getCurrentActionBarHeight();
-        return (simpleActionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) + ActionBar.getCurrentActionBarHeight() + simpleActionBar.getExtraHeight();
+        return (simpleActionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) + ActionBar.getCurrentActionBarHeight();
     }
 
     /** The lists start under the header's glass and the refresh drop comes out of its edge. */
@@ -784,7 +784,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         if (visible) results.scrollToPosition(0);
         // The glass under the header and the tab bar follows the crossfade, and is captured anew once it ends.
         ValueAnimator glass = ValueAnimator.ofFloat(0f, 1f).setDuration(240);
-        glass.addUpdateListener(a -> glassEngine.invalidate());
+        glass.addUpdateListener(a -> invalidateNewsGlass());
         glass.start();
     }
 
@@ -1291,7 +1291,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
                 }
                 update(feeds[0]);
                 // A compact centred pill hugging its text (glass radius 24 = half its 48dp height).
-                Bulletin saved = BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, getString(R.string.NewsInterestsSaved)).setPillStyle(true);
+                Bulletin saved = BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, getString(R.string.NewsInterestsSaved));
                 if (saved.getLayout() instanceof Bulletin.LottieLayout) {
                     // contact_check fakes its check's cut-out with a black stroke over the white disc, which shows black on
                     // the glass toast; brightness becomes alpha, so the check is see-through and the disc takes the tint.
@@ -1322,7 +1322,6 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         args.putBoolean("for_news", true);
         if (getMessagesController().checkCanOpenChat(args, this)) {
             ChatActivity chatActivity = new ChatActivity(args);
-            chatActivity.setNewsPreviewMessage(message);
             timed.end();
             prepareChat(page, message, chatActivity);
             presentFragment(chatActivity);
@@ -1335,8 +1334,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
      */
     private void prepareChat(int page, MessageObject message, ChatActivity chat) {
         FeedTelemetry.Event event = feedEvent(page, message, "open_post", null);
-        if (event.attr != null) chat.feedVisit = FeedReports.newVisit(event.attr, new int[] {event.msgId}, message.messageOwner.grouped_id); // no slate (Added, search today): a channel opened by itself
-        chat.feedOpenPost = event;
+        report(event);
     }
 
     @Override public boolean canParentTabsSlide(MotionEvent event, boolean forward) {
@@ -1548,23 +1546,16 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         // [NEWS-ADS] The lifted card and its menu share the header menu's corners (22dp) and the menu glass's shadow.
         float radius = dp(22) / scale;
         options.setScrimViewBackground(new CardBackground(getThemedColor(Theme.key_windowBackgroundWhite), radius, scale))
-            .setMenuGlassRadius(dp(22))
-            .menuFollowsMovingScrim()
-            .moveScrimNearPlace()
-            .setMenuGlassShadowAlpha(.5f)
             .setRoundRadius((int) radius)
             .setBlur(true)
             .allowMoveScrim()
-            .setMoveScrimScale(scale)
-            .setMoveScrimOpaque()
-            .setMoveScrimInsets(insetTop, insetBottom)
             .forceBottom(true)
             .hideScrimUnder()
             .show();
     }
 
     /** The fade under the header; a post lifted into its menu passes under it too. */
-    private static class HeaderFade extends View implements ItemOptions.ScrimOverlay {
+    private static class HeaderFade extends View  {
         HeaderFade(Context context) {
             super(context);
         }
@@ -1677,7 +1668,6 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         MessageObject first = media.get(0);
         PhotoViewer.getInstance().setParentActivity(this);
         boolean opened = PhotoViewer.getInstance().openPhoto(media, index, first.getDialogId(), 0, 0, new PhotoViewer.EmptyPhotoViewerProvider() {
-            @Override
             public void willShowInChat(ChatActivity chat) {
                 prepareChat(page, post, chat); // as a tap on the post
             }
@@ -1759,8 +1749,8 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
             buttons.addChecked(button == b, NewsAds.BUTTON_NAMES[b], () -> { NewsAds.setButton(b); updateAds(); options.dismiss(); });
         }
 
-        options.add(R.drawable.menu_tag_edit, "Label", NewsAds.LABELS[label] + (bold ? "" : " · regular"), () -> options.openSwipeback(labels));
-        options.add(R.drawable.msg_openin, "Button", NewsAds.BUTTON_NAMES[button], () -> options.openSwipeback(buttons));
+        options.add(R.drawable.menu_tag_edit, "Label: " + NewsAds.LABELS[label] + (bold ? "" : " · regular"), () -> options.openSwipeback(labels));
+        options.add(R.drawable.msg_openin, "Button: " + NewsAds.BUTTON_NAMES[button], () -> options.openSwipeback(buttons));
         roundPageSelectors(labels, 12);
         roundPageSelectors(buttons, 12);
         options.setDimAlpha(0).show();
@@ -1923,7 +1913,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         if (ad == null || TextUtils.isEmpty(ad.url) || getParentActivity() == null) return;
         NewsAds.Queue queue = queueOf(ad);
         if (queue != null) queue.markClicked(ad, false);
-        Browser.openUrl(getParentActivity(), Uri.parse(ad.url), true, false, false, null, null, false, getMessagesController().config.sponsoredLinksInappAllow.get(), false);
+        Browser.openUrl(getParentActivity(), Uri.parse(ad.url), true, false, false, null, null, false, org.telegram.messenger.SharedConfig.inappBrowser, false);
     }
 
     /** Reported or hidden: the ad leaves the feed (its place still spaces the next one). */
@@ -1996,15 +1986,9 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         float radius = dp(22) / scale;
         haptic();
         options.setScrimViewBackground(new CardBackground(getThemedColor(Theme.key_windowBackgroundWhite), radius, scale))
-            .menuFollowsMovingScrim()
-            .moveScrimNearPlace()
-            .setMenuGlassShadowAlpha(.5f)
             .setRoundRadius((int) radius)
             .setBlur(true)
             .allowMoveScrim()
-            .setMoveScrimScale(scale)
-            .setMoveScrimOpaque()
-            .setMoveScrimInsets(insetTop, insetBottom)
             .forceBottom(true)
             .hideScrimUnder()
             // The menu starts at the lifted card's left edge: its pages (Sponsor Info is wider) all hang from there.
@@ -2571,7 +2555,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
             if (kind != null && !repeat) {
                 boolean iv = kind.equals("iv"); // Browser.openUrl tries it as Instant View, the link as it will see it
                 beginTimed(feedEvent(page, message, iv ? "open_iv" : "open_link", iv ? null : kind), false,
-                    iv ? Browser.withoutWebAuthTokens(Uri.parse(url)).toString() : null);
+                    iv ? NewsLinks.withoutWebAuthTokens(Uri.parse(url)).toString() : null);
                 timedLink = url;
             }
             if (!mention) return false;
@@ -2583,9 +2567,9 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         // (the header's and the tab bar's pills), which would otherwise lose it and get it back in one frame.
         private boolean capturing;
 
-        @Override protected void captureChild(Canvas canvas, View child, long drawingTime) {
+        protected void captureChild(Canvas canvas, View child, long drawingTime) {
             capturing = true;
-            super.captureChild(canvas, child, drawingTime);
+            super.drawChild(canvas, child, drawingTime);
             capturing = false;
         }
 
@@ -2833,7 +2817,6 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         });
         field.setCloseButtonOnClickListener(this::closeSearch);
         // Leaving search, the X is gone within ~80 ms instead of the chat list's 380 ms fade.
-        field.setCloseButtonHideDuration(80);
         field.editText.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
@@ -2942,7 +2925,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
             }
         };
         view.setBlurredBackground(getBaseSimpleGlass().factory.create(view)
-            .setColorProvider(BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider))
+            .setColorProvider(BlurredBackgroundProviderImpl.topPanel(resourceProvider))
             .setRadius(dp(18))
             .setPadding(dp(6.666f)));
         view.setPadding(0, dp(7), 0, dp(7));

@@ -318,7 +318,7 @@ public class FeedPostTextView extends LinkSpanDrawable.LinksTextView {
             canvas.save();
             canvas.translate(left, top);
             drawQuotes(canvas, layout);
-            final int background = Theme.getColor(Theme.key_chat_inArticleCodeBackground, resourcesProvider);
+            final int background = Theme.getColor(Theme.key_chat_inCodeBackground, resourcesProvider);
             final int secondary = Theme.multAlpha(Theme.getColor(Theme.key_chat_messageTextIn, resourcesProvider), .5f);
             for (CodeCard card : codeCards) {
                 canvas.save();

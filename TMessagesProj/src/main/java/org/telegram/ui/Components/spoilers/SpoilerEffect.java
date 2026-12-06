@@ -254,6 +254,8 @@ public class SpoilerEffect extends Drawable {
     /**
      * Gets ripple path
      */
+    public boolean hasRipplePath() { return rippleMaxRadius > 0 && rippleProgress > 0; }
+
     public void getRipplePath(Path path) {
         path.addCircle(rippleX, rippleY, rippleMaxRadius * MathUtils.clamp(rippleProgress, 0, 1), Path.Direction.CW);
     }

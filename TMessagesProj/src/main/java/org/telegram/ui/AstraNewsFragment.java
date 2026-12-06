@@ -46,6 +46,11 @@ public abstract class AstraNewsFragment extends BaseFragment {
         ThemeBind.updateAll();
     }
 
+    protected void invalidateNewsGlass() {
+        if (newsGlass != null) newsGlass.factory.invalidateAllLinkedViews();
+        if (fragmentView != null) fragmentView.invalidate();
+    }
+
     @Override public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> descriptions = super.getThemeDescriptions();
         descriptions.add(new ThemeDescription(null, 0, null, null, null, this::onThemeColorsChanged, Theme.key_windowBackgroundWhite));
@@ -90,6 +95,13 @@ public abstract class AstraNewsFragment extends BaseFragment {
         }
 
         public void setCapture(IBlur3Capture capture) { this.capture = capture; }
+        public void observe(androidx.recyclerview.widget.RecyclerView list) {
+            list.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                @Override public void onScrolled(androidx.recyclerview.widget.RecyclerView view, int dx, int dy) {
+                    invalidateNewsGlass();
+                }
+            });
+        }
         public void setClipView(View view) { if (root != null) root.setClipChildren(view != null); }
         public BlurredBackgroundSourceRenderNode getGlassSource() { return source; }
         public BlurredBackgroundSourceRenderNode getFrostedGlassSource() { return source; }

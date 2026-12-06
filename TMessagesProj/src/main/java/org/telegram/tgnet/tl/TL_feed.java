@@ -423,4 +423,195 @@ public class TL_feed {
             stream.writeInt32(flags);
         }
     }
+
+    public static class TL_inputFeedEvent extends TLObject {
+        public static final int constructor = 0x6f89170e;
+
+        public TLRPC.InputPeer peer;
+        public int msg_id;
+        public String action;
+        public String surface;
+        public int flags;
+        public long recommendation_id;
+        public int recommendation_rank;
+        public String recommendation_role;
+        public String kind;
+        public int duration_ms;
+        public int event_time;
+        public long random_id;
+
+        public static TL_inputFeedEvent TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
+            final TL_inputFeedEvent result = constructor != TL_inputFeedEvent.constructor ? null : new TL_inputFeedEvent();
+            return TLdeserialize(TL_inputFeedEvent.class, result, stream, constructor, exception);
+        }
+
+        @Override
+        public void readParams(InputSerializedData stream, boolean exception) {
+            peer = TLRPC.InputPeer.TLdeserialize(stream, stream.readInt32(exception), exception);
+            msg_id = stream.readInt32(exception);
+            action = stream.readString(exception);
+            surface = stream.readString(exception);
+            flags = stream.readInt32(exception);
+            if (hasFlag(flags, FLAG_0)) {
+                recommendation_id = stream.readInt64(exception);
+            }
+            if (hasFlag(flags, FLAG_1)) {
+                recommendation_rank = stream.readInt32(exception);
+            }
+            if (hasFlag(flags, FLAG_2)) {
+                recommendation_role = stream.readString(exception);
+            }
+            if (hasFlag(flags, FLAG_3)) {
+                kind = stream.readString(exception);
+            }
+            if (hasFlag(flags, FLAG_4)) {
+                duration_ms = stream.readInt32(exception);
+            }
+            if (hasFlag(flags, FLAG_5)) {
+                event_time = stream.readInt32(exception);
+            }
+            if (hasFlag(flags, FLAG_6)) {
+                random_id = stream.readInt64(exception);
+            }
+        }
+
+        @Override
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            peer.serializeToStream(stream);
+            stream.writeInt32(msg_id);
+            stream.writeString(action);
+            stream.writeString(surface);
+            stream.writeInt32(flags);
+            if (hasFlag(flags, FLAG_0)) {
+                stream.writeInt64(recommendation_id);
+            }
+            if (hasFlag(flags, FLAG_1)) {
+                stream.writeInt32(recommendation_rank);
+            }
+            if (hasFlag(flags, FLAG_2)) {
+                stream.writeString(recommendation_role);
+            }
+            if (hasFlag(flags, FLAG_3)) {
+                stream.writeString(kind);
+            }
+            if (hasFlag(flags, FLAG_4)) {
+                stream.writeInt32(duration_ms);
+            }
+            if (hasFlag(flags, FLAG_5)) {
+                stream.writeInt32(event_time);
+            }
+            if (hasFlag(flags, FLAG_6)) {
+                stream.writeInt64(random_id);
+            }
+        }
+    }
+    public static class TL_messages_reportFeedEvents extends TLMethod<TLRPC.Bool> {
+        public static final int constructor = 0xe4a2d5d0;
+
+        public ArrayList<TL_inputFeedEvent> events = new ArrayList<>();
+
+        @Override
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            Vector.serialize(stream, events);
+        }
+
+        @Override
+        public TLRPC.Bool deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
+            return TLRPC.Bool.TLdeserialize(stream, constructor, exception);
+        }
+    }
+    public static class TL_inputMessageReadMetric extends TLObject {
+        public static final int constructor = 0xea8fc40d;
+
+        public int msg_id;
+        public long view_id;
+        public int time_in_view_ms;
+        public int active_time_in_view_ms;
+        public int height_to_viewport_ratio_permille;
+        public int seen_range_ratio_permille;
+        public int flags;
+        public long recommendation_id;
+        public int recommendation_rank;
+        public String recommendation_role;
+        public String surface;
+        public int event_time;
+
+        public static TL_inputMessageReadMetric TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
+            final TL_inputMessageReadMetric result = constructor != TL_inputMessageReadMetric.constructor ? null : new TL_inputMessageReadMetric();
+            return TLdeserialize(TL_inputMessageReadMetric.class, result, stream, constructor, exception);
+        }
+
+        @Override
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            stream.writeInt32(msg_id);
+            stream.writeInt64(view_id);
+            stream.writeInt32(time_in_view_ms);
+            stream.writeInt32(active_time_in_view_ms);
+            stream.writeInt32(height_to_viewport_ratio_permille);
+            stream.writeInt32(seen_range_ratio_permille);
+            stream.writeInt32(flags);
+            if (hasFlag(flags, FLAG_0)) {
+                stream.writeInt64(recommendation_id);
+            }
+            if (hasFlag(flags, FLAG_1)) {
+                stream.writeInt32(recommendation_rank);
+            }
+            if (hasFlag(flags, FLAG_2)) {
+                stream.writeString(recommendation_role);
+            }
+            if (hasFlag(flags, FLAG_3)) {
+                stream.writeString(surface);
+            }
+            if (hasFlag(flags, FLAG_4)) {
+                stream.writeInt32(event_time);
+            }
+        }
+
+        @Override
+        public void readParams(InputSerializedData stream, boolean exception) {
+            msg_id = stream.readInt32(exception);
+            view_id = stream.readInt64(exception);
+            time_in_view_ms = stream.readInt32(exception);
+            active_time_in_view_ms = stream.readInt32(exception);
+            height_to_viewport_ratio_permille = stream.readInt32(exception);
+            seen_range_ratio_permille = stream.readInt32(exception);
+            flags = stream.readInt32(exception);
+            if (hasFlag(flags, FLAG_0)) {
+                recommendation_id = stream.readInt64(exception);
+            }
+            if (hasFlag(flags, FLAG_1)) {
+                recommendation_rank = stream.readInt32(exception);
+            }
+            if (hasFlag(flags, FLAG_2)) {
+                recommendation_role = stream.readString(exception);
+            }
+            if (hasFlag(flags, FLAG_3)) {
+                surface = stream.readString(exception);
+            }
+            if (hasFlag(flags, FLAG_4)) {
+                event_time = stream.readInt32(exception);
+            }
+        }
+    }
+    public static class TL_messages_reportReadMetrics extends TLMethod<TLRPC.Bool> {
+        public static final int constructor = 0x4067c5e6;
+
+        public TLRPC.InputPeer peer;
+        public ArrayList<TL_inputMessageReadMetric> metrics;
+
+        @Override
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            peer.serializeToStream(stream);
+            Vector.serialize(stream, metrics);
+        }
+
+        @Override
+        public TLRPC.Bool deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
+            return TLRPC.Bool.TLdeserialize(stream, constructor, exception);
+        }
+    }
 }

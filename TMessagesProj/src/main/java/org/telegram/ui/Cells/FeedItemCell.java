@@ -366,7 +366,6 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
      * its stripped thumbnail was found, and the picture stayed blurred).
      */
     private static TLRPC.Photo postPhoto(MessageObject message) {
-        if (message.messageOwner != null && message.messageOwner.rich_message != null) return MessageObject.getPhoto(message.messageOwner);
         TLRPC.MessageMedia media = MessageObject.getMedia(message.messageOwner);
         TLRPC.Photo photo = media != null ? media.photo : null;
         if (photo == null && media != null && media.webpage != null) photo = media.webpage.photo;
@@ -656,7 +655,7 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
         date.setText(formatPostDate(owner.date));
         views.setText(owner.views > 0 ? LocaleController.formatShortNumber(owner.views, null) : null);
         views.setVisibility(owner.views > 0 ? VISIBLE : GONE);
-        boolean serviceLabel = TextUtils.isEmpty(owner.message) && owner.rich_message == null;
+        boolean serviceLabel = TextUtils.isEmpty(owner.message);
         // Like DialogCell: a post without a caption shows its media type in the chat list's accent keys.
         int labelColorKey = serviceLabel && owner.media != null && !message.isMediaEmpty() ? mediaLabelColorKey(message, album) : -1;
         CharSequence source = TextUtils.isEmpty(owner.message) ? mediaLabel(message, album) : owner.message;
@@ -1322,7 +1321,6 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
     private boolean drawingScrim, scrimHidden;
 
     // Lifted into a menu: gone from the screen, still in the list for the glass over it (see the feed list's drawChild).
-    @Override
     public void setScrimHidden(boolean hidden) {
         if (scrimHidden == hidden) return;
         scrimHidden = hidden;

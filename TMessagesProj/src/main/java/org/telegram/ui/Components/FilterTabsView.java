@@ -811,6 +811,14 @@ public class FilterTabsView extends FrameLayout {
     private int allTabsWidth;
 
     private int additionalTabWidth;
+    public void setExtraTabWidth(int width) {
+        if (additionalTabWidth != width) {
+            additionalTabWidth = width;
+            updateTabsWidths();
+            adapter.notifyDataSetChanged();
+            requestLayout();
+        }
+    }
 
     private boolean animatingIndicator;
     private float animatingIndicatorProgress;
