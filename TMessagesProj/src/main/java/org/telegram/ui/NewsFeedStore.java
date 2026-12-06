@@ -6,6 +6,7 @@ import android.util.Base64;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.SerializedData;
@@ -31,16 +32,6 @@ final class NewsFeedStore {
         long userId = UserConfig.getInstance(account).getClientUserId();
         return ApplicationLoader.applicationContext.getSharedPreferences("astragram_original_news_" + userId, Context.MODE_PRIVATE);
     }
-    void putPeers(ArrayList<TLRPC.User> users, ArrayList<TLRPC.Chat> chats) {
-        SerializedData stream = new SerializedData();
-        try {
-            stream.writeInt32(users.size());
-            for (TLRPC.User user : users) user.serializeToStream(stream);
-            stream.writeInt32(chats.size());
-            for (TLRPC.Chat chat : chats) chat.serializeToStream(stream);
-            preferences().edit().putString("peers", Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)).apply();
-        } finally { stream.cleanup(); }
-    }
     private static void position(SerializedData stream, TL_feed.FeedPosition position) {
         stream.writeBool(position != null);
         if (position != null) position.serializeToStream(stream);
@@ -49,24 +40,43 @@ final class NewsFeedStore {
         return stream.readBool(true) ? TL_feed.FeedPosition.TLdeserialize(stream, stream.readInt32(true), true) : null;
     }
     void putNewsFeedCache(int page, ArrayList<TLRPC.Message> messages, TL_feed.FeedPosition offset, TL_feed.FeedPosition readPosition) {
-        SerializedData stream = new SerializedData();
-        try {
-            int count = Math.min(300, messages.size());
-            stream.writeInt32(count);
-            for (int i = 0; i < count; i++) messages.get(i).serializeToStream(stream);
-            position(stream, offset);
-            position(stream, readPosition);
-            preferences().edit().putString("page_" + page, Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)).apply();
-        } finally { stream.cleanup(); }
+        SharedPreferences preferences = preferences();
+        ArrayList<TLRPC.Message> snapshot = new ArrayList<>(messages.subList(0, Math.min(300, messages.size())));
+        MessagesStorage.getInstance(account).getStorageQueue().postRunnable(() -> {
+            SerializedData stream = new SerializedData();
+            try {
+                stream.writeInt32(snapshot.size());
+                for (TLRPC.Message message : snapshot) message.serializeToStream(stream);
+                position(stream, offset);
+                position(stream, readPosition);
+                preferences.edit()
+                    .putString("page_" + page, Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP))
+                    .putString("state_" + page, encodeState(offset, readPosition)).apply();
+            } catch (Exception error) { FileLog.e(error); }
+            finally { stream.cleanup(); }
+        });
     }
     void updateNewsFeedState(int page, TL_feed.FeedPosition offset, TL_feed.FeedPosition readPosition) {
-        getNewsFeedCache(page, cache -> { if (cache != null) putNewsFeedCache(page, cache.messages, offset, readPosition); });
+        SharedPreferences preferences = preferences();
+        MessagesStorage.getInstance(account).getStorageQueue().postRunnable(() ->
+            preferences.edit().putString("state_" + page, encodeState(offset, readPosition)).apply());
+    }
+    private static String encodeState(TL_feed.FeedPosition offset, TL_feed.FeedPosition readPosition) {
+        SerializedData stream = new SerializedData();
+        try {
+            position(stream, offset);
+            position(stream, readPosition);
+            return Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP);
+        } finally { stream.cleanup(); }
     }
     void getNewsFeedCache(int page, Utilities.Callback<Cache> callback) {
-        Utilities.globalQueue.postRunnable(() -> {
+        SharedPreferences preferences = preferences();
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        MessagesStorage storage = MessagesStorage.getInstance(account);
+        storage.getStorageQueue().postRunnable(() -> {
             Cache cache = null;
             try {
-                String encoded = preferences().getString("page_" + page, null);
+                String encoded = preferences.getString("page_" + page, null);
                 if (encoded != null && encoded.length() < 16 * 1024 * 1024) {
                     cache = new Cache();
                     SerializedData stream = new SerializedData(Base64.decode(encoded, Base64.DEFAULT));
@@ -77,22 +87,22 @@ final class NewsFeedStore {
                         cache.offset = position(stream);
                         cache.readPosition = position(stream);
                     } finally { stream.cleanup(); }
-                    String peers = preferences().getString("peers", null);
-                    if (peers != null && peers.length() < 16 * 1024 * 1024) {
-                        SerializedData data = new SerializedData(Base64.decode(peers, Base64.DEFAULT));
+                    String encodedState = preferences.getString("state_" + page, null);
+                    if (encodedState != null && encodedState.length() < 1024) {
+                        SerializedData state = new SerializedData(Base64.decode(encodedState, Base64.DEFAULT));
                         try {
-                            int users = data.readInt32(true);
-                            if (users < 0 || users > 10000) throw new IllegalStateException("Invalid News users");
-                            for (int i = 0; i < users; i++) cache.users.add(TLRPC.User.TLdeserialize(data, data.readInt32(true), true));
-                            int chats = data.readInt32(true);
-                            if (chats < 0 || chats > 10000) throw new IllegalStateException("Invalid News chats");
-                            for (int i = 0; i < chats; i++) cache.chats.add(TLRPC.Chat.TLdeserialize(data, data.readInt32(true), true));
-                        } finally { data.cleanup(); }
+                            cache.offset = position(state);
+                            cache.readPosition = position(state);
+                        } finally { state.cleanup(); }
                     }
+                    ArrayList<Long> users = new ArrayList<>(), chats = new ArrayList<>();
+                    for (TLRPC.Message message : cache.messages) MessagesStorage.addUsersAndChatsFromMessage(message, users, chats, null);
+                    if (!users.isEmpty()) storage.getUsersInternal(users, cache.users);
+                    if (!chats.isEmpty()) storage.getChatsInternal(android.text.TextUtils.join(",", chats), cache.chats);
                 }
             } catch (Exception error) { FileLog.e(error); cache = null; }
             Cache result = cache;
-            AndroidUtilities.runOnUIThread(() -> callback.run(result));
+            AndroidUtilities.runOnUIThread(() -> callback.run(UserConfig.getInstance(account).getClientUserId() == userId ? result : null));
         });
     }
 }

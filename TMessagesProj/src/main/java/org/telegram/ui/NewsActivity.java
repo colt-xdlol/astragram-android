@@ -1175,7 +1175,6 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         getMessagesController().putUsers(users, false);
         getMessagesController().putChats(chats, false);
         getMessagesStorage().putUsersAndChats(users, chats, true, true);
-        NewsFeedStore.getInstance(currentAccount).putPeers(users, chats);
     }
 
     private void loadCategories() {

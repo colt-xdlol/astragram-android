@@ -19,7 +19,7 @@ for path in (root/'TMessagesProj/src/main/res').glob('values*/strings.xml'):
     if path.parent.name in ('values','values-ru'):
         assert 'AstraNews' in names and 'AstraNewsForYou' in names
 assert '"Russian"' in (root/'TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java').read_text()
-assert 'class AstraNewsActivity' in (root/'TMessagesProj/src/main/java/org/telegram/ui/AstraNewsActivity.java').read_text()
+assert 'class NewsActivity extends AstraNewsFragment' in (root/'TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java').read_text()
 print('Server IP, RSA key, News, Russian resources and native page-size configuration verified')
 
 ru=ET.parse(root/'TMessagesProj/src/main/res/values-ru/strings.xml').getroot()
@@ -43,3 +43,19 @@ for module in ('TMessagesProj_App', 'TMessagesProj_AppStandalone'):
     assert app['client_info']['mobilesdk_app_id'].startswith('1:' + info['project_number'] + ':android:')
     assert len(app['api_key'][0]['current_key']) > 20
 print('AstraGram Firebase project, sender ID and Android application ID verified')
+
+main_tabs = (root/'TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java').read_text()
+assert 'return new NewsActivity();' in main_tabs
+assert 'private static final int POSITION_NEWS = 0;' in main_tabs
+assert 'private static final int POSITION_CHATS = 1;' in main_tabs
+assert 'GlassTabView.TabAnimation.NEWS' in main_tabs
+feed = (root/'TMessagesProj/src/main/java/org/telegram/tgnet/tl/TL_feed.java').read_text()
+for constructor in ('0x7e76d7d3', '0x33b8e5eb', '0xba7a1dba', '0x9f2958dc', '0xb436c1ff'):
+    assert constructor in feed, constructor
+connections = (root/'TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java').read_text()
+assert 'org.telegram.tgnet.tl.AstraNewsApi.transport(originalObject)' in connections
+for locale in ('values', 'values-ru'):
+    names = {node.attrib.get('name') for node in ET.parse(root/'TMessagesProj/src/main/res'/locale/'strings.xml').getroot()}
+    for key in ('MainTabsNews', 'NewsForYou', 'NewsCompact', 'NewsExpanded', 'NewsInterests', 'NewsSaveInterests', 'NewsNewPosts'):
+        assert key in names, (locale, key)
+print('Original News bottom tab, private-server feed RPCs and English/Russian resources verified')

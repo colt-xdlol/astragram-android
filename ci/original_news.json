@@ -1,0 +1,6 @@
+{
+  "repository": "https://github.com/TelegramMessenger/Telegram-Android",
+  "commit": "7606ec2c479e52973bb7f6bee76ce30dfa925370",
+  "source_version": "13.4.4 (7407)",
+  "notes": "Original News UI and feed models backported to the existing AstraGram Android UI, protocol layer and API 21 minimum."
+}

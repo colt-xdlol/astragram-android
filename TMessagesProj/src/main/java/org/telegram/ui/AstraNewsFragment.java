@@ -69,6 +69,7 @@ public abstract class AstraNewsFragment extends BaseFragment {
             color.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
             source = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? new BlurredBackgroundSourceRenderNode(color) : null;
             factory = new BlurredBackgroundDrawableViewFactory(source != null ? source : color);
+            factory.setLinkedViewsRef(new me.vkryl.core.reference.ReferenceList<>());
             factory.setLiquidGlassEffectAllowed(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
             if (source != null) {
                 source.setupRenderer(new RenderNodeWithHash.Renderer() {
