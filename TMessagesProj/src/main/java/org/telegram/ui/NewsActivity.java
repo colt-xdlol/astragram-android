@@ -919,7 +919,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
             req.offset_position = refresh ? null : state.offset;
             request = req;
         }
-        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        int requestId = org.telegram.tgnet.tl.AstraNewsApi.sendRequest(getConnectionsManager(), request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (destroyed) return;
             state.loading = false;
             if (state.refreshPending) {
@@ -1053,7 +1053,11 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         // [NEWS-FIRST] News and Chats are swiped between: the feed stays exactly where it was (no cascade of its rows, no
         // interests block coming back) unless it loads something new.
         if (pager != null) {
-            maybeRefreshOnOpen(pager.getCurrentPosition());
+            int page = pager.getCurrentPosition();
+            if (!feeds[page].loaded && !feeds[page].loading) {
+                if (!feeds[page].cacheLoaded) loadFeedCache(page);
+                else loadFeed(page, false);
+            } else maybeRefreshOnOpen(page);
         }
     }
 
@@ -1105,7 +1109,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
             state.readRunnable = null;
             TL_feed.TL_feed_readFeed req = new TL_feed.TL_feed_readFeed();
             req.max_position = state.readPosition;
-            getConnectionsManager().sendRequest(req, (response, error) -> {
+            org.telegram.tgnet.tl.AstraNewsApi.sendRequest(getConnectionsManager(), req, (response, error) -> {
                 if (response instanceof TLRPC.Updates) getMessagesController().processUpdates((TLRPC.Updates) response, false);
             });
         }, 500);
@@ -1181,7 +1185,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         if (categoriesLoading || destroyed) return;
         categoriesLoading = true;
         categoriesError = false;
-        int id = getConnectionsManager().sendRequest(new TL_feed.TL_feed_getInterestCategories(), (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        int id = org.telegram.tgnet.tl.AstraNewsApi.sendRequest(getConnectionsManager(), new TL_feed.TL_feed_getInterestCategories(), (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (destroyed) return;
             categoriesLoading = false;
             if (!(response instanceof TL_feed.TL_interestCategories)) {
@@ -1278,7 +1282,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         updateInterestsButton(true);
         TL_feed.TL_feed_setInterestCategories req = new TL_feed.TL_feed_setInterestCategories();
         req.category_ids.addAll(selectedCategories);
-        int id = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        int id = org.telegram.tgnet.tl.AstraNewsApi.sendRequest(getConnectionsManager(), req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (destroyed) return;
             savingCategories = false;
             if (response instanceof TLRPC.TL_boolTrue) {
@@ -3015,7 +3019,14 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
         FeedState state = feeds[page];
         if (state.cacheLoading || state.cacheLoaded || destroyed) return;
         state.cacheLoading = true;
+        Runnable cacheDeadline = () -> {
+            if (destroyed || !state.cacheLoading || state.loaded || state.loading) return;
+            state.cacheLoaded = true;
+            loadFeed(page, false);
+        };
+        AndroidUtilities.runOnUIThread(cacheDeadline, 1500);
         NewsFeedStore.getInstance(currentAccount).getNewsFeedCache(page, cache -> {
+            AndroidUtilities.cancelRunOnUIThread(cacheDeadline);
             if (destroyed) return;
             state.cacheLoading = false;
             state.cacheLoaded = true;
@@ -3098,7 +3109,7 @@ public class NewsActivity extends AstraNewsFragment implements MainTabsActivity.
             req.offset_position = null;
             request = req;
         }
-        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        int requestId = org.telegram.tgnet.tl.AstraNewsApi.sendRequest(getConnectionsManager(), request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (destroyed) return;
             state.openRefreshInFlight = false;
             if (state.loading && state.refreshing) return;

@@ -409,11 +409,16 @@ public class ConnectionsManager extends BaseController {
                         try {
                             resp = object.deserializeResponse(buff, magic, true);
                         } catch (Exception e2) {
-                            if (BuildVars.DEBUG_PRIVATE_VERSION) {
-                                throw e2;
+                            if (org.telegram.tgnet.tl.AstraNewsApi.isTransport(object)) {
+                                FileLog.e(e2);
+                                error = new TLRPC.TL_error();
+                                error.code = -1000;
+                                error.text = "NEWS_RESPONSE_INVALID";
+                            } else {
+                                if (BuildVars.DEBUG_PRIVATE_VERSION) throw e2;
+                                FileLog.fatal(e2);
+                                return;
                             }
-                            FileLog.fatal(e2);
-                            return;
                         }
                     } else if (errorText != null) {
                         error = new TLRPC.TL_error();

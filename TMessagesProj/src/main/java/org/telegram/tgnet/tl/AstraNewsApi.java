@@ -29,6 +29,33 @@ public final class AstraNewsApi {
         };
     }
 
+    /** Bound every feed request, including responses rejected by the legacy transport parser. */
+    public static int sendRequest(org.telegram.tgnet.ConnectionsManager manager, TLObject request,
+                                  org.telegram.tgnet.RequestDelegate completion) {
+        java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean();
+        int[] token = new int[1];
+        Runnable[] deadline = new Runnable[1];
+        deadline[0] = () -> {
+            if (!finished.compareAndSet(false, true)) return;
+            manager.cancelRequest(token[0], true);
+            TLRPC.TL_error error = new TLRPC.TL_error();
+            error.code = -1000;
+            error.text = "NEWS_REQUEST_TIMEOUT";
+            completion.run(null, error);
+        };
+        token[0] = manager.sendRequest(request, (response, error) -> {
+            if (!finished.compareAndSet(false, true)) return;
+            org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(deadline[0]);
+            completion.run(response, error);
+        });
+        if (!finished.get()) org.telegram.messenger.AndroidUtilities.runOnUIThread(deadline[0], 25000);
+        return token[0];
+    }
+
+    public static boolean isTransport(TLObject request) {
+        return request != null && request.getClass().getEnclosingClass() == AstraNewsApi.class;
+    }
+
     private static int vector(InputSerializedData s, boolean e) {
         if (s.readInt32(e) != 0x1cb5c415) throw new IllegalStateException("Invalid News vector");
         int count = s.readInt32(e);
